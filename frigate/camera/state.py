@@ -581,20 +581,34 @@ class CameraState:
             for t in self.frame_cache.keys()
             if t not in current_thumb_frames and t not in current_best_frames
         ]
-        if len(thumb_frames_to_delete) > 0:
-            logger.debug(f"{self.name}: Current frame cache contents:")
-            for k, v in self.frame_cache.items():
-                logger.debug(f"  frame time: {k}, object id: {v['object_id']}")
-            for obj_id, obj in tracked_objects.items():
-                thumb_time = (
-                    obj.thumbnail_data["frame_time"] if obj.thumbnail_data else None
-                )
-                logger.debug(
-                    f"{self.name}: Tracked object {obj_id} thumbnail frame_time: {thumb_time}, false positive: {obj.false_positive}"
-                )
+        if thumb_frames_to_delete:
+            if logger.isEnabledFor(logging.DEBUG):
+                logger.debug("%s: Current frame cache contents:", self.name)
+                for k, v in self.frame_cache.items():
+                    logger.debug(
+                        "  frame time: %s, object id: %s", k, v["object_id"]
+                    )
+                for obj_id, obj in tracked_objects.items():
+                    thumb_time = (
+                        obj.thumbnail_data["frame_time"]
+                        if obj.thumbnail_data
+                        else None
+                    )
+                    logger.debug(
+                        "%s: Tracked object %s thumbnail frame_time: %s, false positive: %s",
+                        self.name,
+                        obj_id,
+                        thumb_time,
+                        obj.false_positive,
+                    )
         for t in thumb_frames_to_delete:
             object_id = self.frame_cache[t].get("object_id", "unknown")
-            logger.debug(f"{self.name}: Deleting {t} from frame cache for {object_id}")
+            logger.debug(
+                "%s: Deleting %s from frame cache for %s",
+                self.name,
+                t,
+                object_id,
+            )
             del self.frame_cache[t]
 
         with self.current_frame_lock:
