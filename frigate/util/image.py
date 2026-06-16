@@ -1266,15 +1266,29 @@ def get_histogram(image, x_min, y_min, x_max, y_max):
     return cv2.normalize(hist, hist).flatten()
 
 
+def yuv_crop(frame: np.ndarray, region: tuple[int, int, int, int]) -> np.ndarray:
+    """Extract a rectangular region from a YUV I420 frame as a new YUV I420 frame."""
+    return yuv_crop_and_resize(frame, region)
+
+
 def create_thumbnail(
     yuv_frame: np.ndarray, box: tuple[int, int, int, int], height=500
 ) -> Optional[bytes]:
     """Return jpg thumbnail of a region of the frame."""
-    frame = cv2.cvtColor(yuv_frame, cv2.COLOR_YUV2BGR_I420)
+    frame_height = yuv_frame.shape[0] // 3 * 2
+    frame_width = yuv_frame.shape[1]
+
     region = calculate_region(
-        frame.shape, box[0], box[1], box[2], box[3], height, multiplier=1.4
+        (frame_height, frame_width),
+        box[0],
+        box[1],
+        box[2],
+        box[3],
+        height,
+        multiplier=1.4,
     )
-    frame = frame[region[1] : region[3], region[0] : region[2]]
+    cropped_yuv = yuv_crop(yuv_frame, region)
+    frame = cv2.cvtColor(cropped_yuv, cv2.COLOR_YUV2BGR_I420)
     width = int(height * frame.shape[1] / frame.shape[0])
     frame = cv2.resize(frame, dsize=(width, height), interpolation=cv2.INTER_AREA)
     ret, jpg = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 100])
