@@ -1,1 +1,0 @@
-../docs/optimization/hardware-accelerated-encoding/issues/005-replace-jsmpeg-with-go2rtc-webrtc.md
