@@ -97,7 +97,7 @@ class FrigateApp:
         self.metrics_manager = manager
         self.audio_process: Optional[mp.Process] = None
         self.stop_event = stop_event
-        self.detection_queue: Queue = mp.Queue()
+        self.detection_queues: dict[str, Queue] = {}
         self.detectors: dict[str, ObjectDetectProcess] = {}
         self.detection_shms: list[mp.shared_memory.SharedMemory] = []
         self.log_queue: Queue = mp.Queue()
@@ -392,9 +392,11 @@ class FrigateApp:
             self.detection_shms.append(shm_out)
 
         for name, detector_config in self.config.detectors.items():
+            if name not in self.detection_queues:
+                self.detection_queues[name] = mp.Queue()
             self.detectors[name] = ObjectDetectProcess(
                 name,
-                self.detection_queue,
+                self.detection_queues[name],
                 list(self.config.cameras.keys()),
                 self.config,
                 detector_config,
@@ -430,7 +432,7 @@ class FrigateApp:
     def start_camera_processor(self) -> None:
         self.camera_maintainer = CameraMaintainer(
             self.config,
-            self.detection_queue,
+            self.detection_queues,
             self.detected_frames_queue,
             self.camera_metrics,
             self.ptz_metrics,
@@ -685,8 +687,9 @@ class FrigateApp:
         for detector in self.detectors.values():
             detector.stop()
 
-        empty_and_close_queue(self.detection_queue)
-        logger.info("Detection queue closed")
+        for name, queue in self.detection_queues.items():
+            empty_and_close_queue(queue)
+            logger.info(f"Detection queue closed: {name}")
 
         self.detected_frames_processor.join()
         empty_and_close_queue(self.detected_frames_queue)

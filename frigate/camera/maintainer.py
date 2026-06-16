@@ -29,7 +29,7 @@ class CameraMaintainer(threading.Thread):
     def __init__(
         self,
         config: FrigateConfig,
-        detection_queue: Queue,
+        detection_queues: dict[str, Queue],
         detected_frames_queue: Queue,
         camera_metrics: DictProxy,
         ptz_metrics: dict[str, PTZMetrics],
@@ -38,7 +38,7 @@ class CameraMaintainer(threading.Thread):
     ):
         super().__init__(name="camera_processor")
         self.config = config
-        self.detection_queue = detection_queue
+        self.detection_queues = detection_queues
         self.detected_frames_queue = detected_frames_queue
         self.stop_event = stop_event
         self.camera_metrics = camera_metrics
@@ -142,11 +142,12 @@ class CameraMaintainer(threading.Thread):
             except FileExistsError:
                 pass
 
+        default_detector = next(iter(self.detection_queues))
         camera_process = CameraTracker(
             config,
             self.config.model,
             self.config.model.merged_labelmap,
-            self.detection_queue,
+            self.detection_queues[default_detector],
             self.detected_frames_queue,
             self.camera_metrics[name],
             self.ptz_metrics[name],

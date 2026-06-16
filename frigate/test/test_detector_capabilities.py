@@ -25,20 +25,20 @@ from frigate.detectors.plugins.cpu_tfl import (  # noqa: E402
 from frigate.detectors.plugins.edgetpu_tfl import (  # noqa: E402
     EdgeTpuDetectorConfig,
 )
+from frigate.detectors.plugins.memryx import (  # noqa: E402
+    MemryXDetectorConfig,
+)
 from frigate.detectors.plugins.onnx import (  # noqa: E402
     ONNXDetectorConfig,
 )
 from frigate.detectors.plugins.openvino import (  # noqa: E402
     OvDetectorConfig,
 )
-from frigate.detectors.plugins.tensorrt import (  # noqa: E402
-    TensorRTDetectorConfig,
-)
 from frigate.detectors.plugins.rknn import (  # noqa: E402
     RknnDetectorConfig,
 )
-from frigate.detectors.plugins.memryx import (  # noqa: E402
-    MemryXDetectorConfig,
+from frigate.detectors.plugins.tensorrt import (  # noqa: E402
+    TensorRTDetectorConfig,
 )
 
 # Clean up mock so other tests aren't affected

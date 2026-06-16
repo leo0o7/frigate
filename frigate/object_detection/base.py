@@ -21,7 +21,6 @@ from frigate.const import PROCESS_PRIORITY_HIGH
 from frigate.detectors import create_detector
 from frigate.detectors.detector_config import (
     BaseDetectorConfig,
-    DetectorCapabilities,
     InputDTypeEnum,
     ModelConfig,
 )
