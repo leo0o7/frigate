@@ -657,11 +657,10 @@ class RecordingExporter(threading.Thread):
             ffmpeg_input = "-y -protocol_whitelist pipe,file,http,tcp -f concat -safe 0 -i /dev/stdin"
 
         if self.ffmpeg_input_args is not None and self.ffmpeg_output_args is not None:
-            hwaccel_args = (
-                self.config.cameras[self.camera].record.export.hwaccel_args
-                if use_hwaccel
-                else None
-            )
+            export_config = self.config.cameras[self.camera].record.export
+            encode_config = export_config.encode
+            hwaccel_args = encode_config.hwaccel_args if use_hwaccel else None
+            gpu = encode_config.gpu
             ffmpeg_cmd = (
                 parse_preset_hardware_acceleration_encode(
                     self.config.ffmpeg.ffmpeg_path,
@@ -669,6 +668,7 @@ class RecordingExporter(threading.Thread):
                     f"{self.ffmpeg_input_args} -an {ffmpeg_input}".strip(),
                     f"{self.ffmpeg_output_args} -movflags +faststart".strip(),
                     EncodeTypeEnum.timelapse,
+                    gpu=gpu,
                 )
             ).split(" ")
         else:

@@ -4,12 +4,14 @@ from typing import Optional
 from pydantic import BaseModel, Field
 
 from ..base import FrigateBaseModel
+from .encode import EncodeHardwareConfig
 
 __all__ = [
     "BirdseyeCameraConfig",
     "BirdseyeConfig",
     "BirdseyeLayoutConfig",
     "BirdseyeModeEnum",
+    "EncodeHardwareConfig",
 ]
 
 
@@ -86,6 +88,11 @@ class BirdseyeConfig(FrigateBaseModel):
         default_factory=BirdseyeLayoutConfig,
         title="Layout",
         description="Layout options for the Birdseye composition.",
+    )
+    encode: EncodeHardwareConfig = Field(
+        default_factory=EncodeHardwareConfig,
+        title="Encode config",
+        description="Hardware acceleration settings for Birdseye encoding.",
     )
     idle_heartbeat_fps: float = Field(
         default=0.0,

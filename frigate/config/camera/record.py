@@ -1,12 +1,13 @@
 from enum import Enum
-from typing import Optional, Union
+from typing import Any, Optional
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from frigate.const import MAX_PRE_CAPTURE
 from frigate.review.types import SeverityEnum
 
 from ..base import FrigateBaseModel
+from .encode import EncodeHardwareConfig
 
 __all__ = [
     "RecordConfig",
@@ -17,6 +18,7 @@ __all__ = [
     "ReviewRetainConfig",
     "RecordRetainConfig",
     "RetainModeEnum",
+    "EncodeHardwareConfig",
 ]
 
 
@@ -84,13 +86,18 @@ class RecordPreviewConfig(FrigateBaseModel):
         title="Preview quality",
         description="Preview quality level (very_low, low, medium, high, very_high).",
     )
+    encode: EncodeHardwareConfig = Field(
+        default_factory=EncodeHardwareConfig,
+        title="Encode config",
+        description="Hardware acceleration settings for preview encoding.",
+    )
 
 
 class RecordExportConfig(FrigateBaseModel):
-    hwaccel_args: Union[str, list[str]] = Field(
-        default="auto",
-        title="Export hwaccel args",
-        description="Hardware acceleration args to use for export/transcode operations.",
+    encode: EncodeHardwareConfig = Field(
+        default_factory=EncodeHardwareConfig,
+        title="Encode config",
+        description="Hardware acceleration settings for export encoding.",
     )
     max_concurrent: int = Field(
         default=3,
@@ -98,6 +105,14 @@ class RecordExportConfig(FrigateBaseModel):
         title="Maximum concurrent exports",
         description="Maximum number of export jobs to process at the same time.",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def migrate_hwaccel_args(cls, values: Any) -> Any:
+        if isinstance(values, dict):
+            if "encode" not in values and "hwaccel_args" in values:
+                values["encode"] = {"hwaccel_args": values.pop("hwaccel_args")}
+        return values
 
 
 class RecordConfig(FrigateBaseModel):

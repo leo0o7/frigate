@@ -680,12 +680,23 @@ class FrigateConfig(FrigateBaseModel):
         if self.ffmpeg.hwaccel_args == "auto":
             self.ffmpeg.hwaccel_args = auto_detect_hwaccel()
 
-        # Resolve global export hwaccel_args so it matches the per-camera
-        # resolution below. Without this, every camera reads as overriding
-        # record.export.hwaccel_args because the global stays "auto" while
-        # the camera value gets resolved to the actual args list.
-        if self.record.export.hwaccel_args == "auto":
-            self.record.export.hwaccel_args = self.ffmpeg.hwaccel_args
+        # Resolve global birdseye encode hwaccel
+        if (
+            isinstance(self.birdseye.encode.hwaccel_args, str)
+            and self.birdseye.encode.hwaccel_args == "auto"
+        ):
+            self.birdseye.encode.hwaccel_args = auto_detect_hwaccel()
+
+        # Resolve global export encode hwaccel_args so it matches the
+        # per-camera resolution below. Without this, every camera reads as
+        # overriding record.export.encode.hwaccel_args because the global
+        # stays "auto" while the camera value gets resolved to the actual
+        # args list.
+        if (
+            isinstance(self.record.export.encode.hwaccel_args, str)
+            and self.record.export.encode.hwaccel_args == "auto"
+        ):
+            self.record.export.encode.hwaccel_args = self.ffmpeg.hwaccel_args
 
         # Populate global audio filters from listen. Existing user-defined
         # entries for labels not in listen are preserved but unused at runtime.
@@ -786,11 +797,21 @@ class FrigateConfig(FrigateBaseModel):
             if camera_config.ffmpeg.hwaccel_args == "auto":
                 camera_config.ffmpeg.hwaccel_args = self.ffmpeg.hwaccel_args
 
-            # Resolve export hwaccel_args: camera export -> camera ffmpeg -> global ffmpeg
+            # Resolve preview encode hwaccel: camera preview -> auto detect
+            if (
+                isinstance(camera_config.record.preview.encode.hwaccel_args, str)
+                and camera_config.record.preview.encode.hwaccel_args == "auto"
+            ):
+                camera_config.record.preview.encode.hwaccel_args = auto_detect_hwaccel()
+
+            # Resolve export encode hwaccel: camera export -> camera ffmpeg -> global ffmpeg
             # This allows per-camera override for exports (e.g., when camera resolution
             # exceeds hardware encoder limits)
-            if camera_config.record.export.hwaccel_args == "auto":
-                camera_config.record.export.hwaccel_args = (
+            if (
+                isinstance(camera_config.record.export.encode.hwaccel_args, str)
+                and camera_config.record.export.encode.hwaccel_args == "auto"
+            ):
+                camera_config.record.export.encode.hwaccel_args = (
                     camera_config.ffmpeg.hwaccel_args
                 )
 
