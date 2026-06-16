@@ -348,6 +348,74 @@ class CustomCollector(object):
         yield cpu_usages_metric
         yield mem_usages
 
+        # gpu pipeline stats (added by GPU pipeline issues)
+        try:
+            gpu_pipeline_enabled = GaugeMetricFamily(
+                "frigate_gpu_pipeline_enabled",
+                "GPU pipeline enabled per camera (1=enabled, 0=disabled)",
+                labels=["camera", "reason"],
+            )
+            for cam_name, cam_stats in stats.get("cameras", {}).items():
+                gpu_enabled = cam_stats.get("gpu_pipeline_enabled", 0)
+                gpu_reason = cam_stats.get("gpu_pipeline_reason", "")
+                gpu_pipeline_enabled.add_metric([cam_name, gpu_reason], gpu_enabled)
+            yield gpu_pipeline_enabled
+        except Exception:
+            pass
+
+        try:
+            gpu_preprocess = GaugeMetricFamily(
+                "frigate_gpu_pipeline_preprocess_ms",
+                "GPU pipeline NPP preprocessing time (ms)",
+                labels=["camera"],
+            )
+            for cam_name, cam_stats in stats.get("cameras", {}).items():
+                val = cam_stats.get("gpu_pipeline_preprocess_ms", 0)
+                gpu_preprocess.add_metric([cam_name], val)
+            yield gpu_preprocess
+        except Exception:
+            pass
+
+        try:
+            gpu_inference = GaugeMetricFamily(
+                "frigate_gpu_pipeline_inference_ms",
+                "GPU pipeline ORT inference time (ms)",
+                labels=["camera"],
+            )
+            for cam_name, cam_stats in stats.get("cameras", {}).items():
+                val = cam_stats.get("gpu_pipeline_inference_ms", 0)
+                gpu_inference.add_metric([cam_name], val)
+            yield gpu_inference
+        except Exception:
+            pass
+
+        try:
+            gpu_nms = GaugeMetricFamily(
+                "frigate_gpu_pipeline_nms_ms",
+                "GPU pipeline NMS time (ms)",
+                labels=["camera"],
+            )
+            for cam_name, cam_stats in stats.get("cameras", {}).items():
+                val = cam_stats.get("gpu_pipeline_nms_ms", 0)
+                gpu_nms.add_metric([cam_name], val)
+            yield gpu_nms
+        except Exception:
+            pass
+
+        try:
+            gpu_fallback = CounterMetricFamily(
+                "frigate_gpu_pipeline_fallback_total",
+                "GPU pipeline fallback count per reason",
+                labels=["camera", "reason"],
+            )
+            for cam_name, cam_stats in stats.get("cameras", {}).items():
+                fallbacks = cam_stats.get("gpu_pipeline_fallbacks", {})
+                for reason, count in fallbacks.items():
+                    gpu_fallback.add_metric([cam_name, reason], count)
+            yield gpu_fallback
+        except Exception:
+            pass
+
         # gpu stats
         gpu_usages = GaugeMetricFamily(
             "frigate_gpu_usage_percent", "GPU utilisation %", labels=["gpu_name"]
