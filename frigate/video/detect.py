@@ -25,6 +25,7 @@ from frigate.const import (
 from frigate.motion import MotionDetector
 from frigate.motion.improved_motion import ImprovedMotionDetector
 from frigate.object_detection.base import RemoteObjectDetector
+from frigate.object_detection.detector_router import DetectorRouter
 from frigate.ptz.autotrack import ptz_moving_at_frame_time
 from frigate.track import ObjectTracker
 from frigate.track.norfair_tracker import NorfairTracker
@@ -59,7 +60,7 @@ class CameraTracker(FrigateProcess):
         config: CameraConfig,
         model_config: ModelConfig,
         labelmap: dict[int, str],
-        detection_queue: Queue,
+        detection_queues: dict[str, Queue],
         detected_objects_queue,
         camera_metrics: CameraMetrics,
         ptz_metrics: PTZMetrics,
@@ -76,7 +77,10 @@ class CameraTracker(FrigateProcess):
         self.config = config
         self.model_config = model_config
         self.labelmap = labelmap
-        self.detection_queue = detection_queue
+        self.detection_queues = detection_queues
+        self.detector_router = DetectorRouter.from_camera_config(
+            config, detection_queues
+        )
         self.detected_objects_queue = detected_objects_queue
         self.camera_metrics = camera_metrics
         self.ptz_metrics = ptz_metrics
@@ -95,10 +99,11 @@ class CameraTracker(FrigateProcess):
             name=self.config.name,
             ptz_metrics=self.ptz_metrics,
         )
+        default_queue = next(iter(self.detection_queues.values()))
         object_detector = RemoteObjectDetector(
             self.config.name,
             self.labelmap,
-            self.detection_queue,
+            default_queue,
             self.model_config,
             self.stop_event,
         )
@@ -125,6 +130,7 @@ class CameraTracker(FrigateProcess):
             self.stop_event,
             self.ptz_metrics,
             self.region_grid,
+            detector_router=self.detector_router,
         )
 
         # empty the frame queue
@@ -189,6 +195,7 @@ def process_frames(
     ptz_metrics: PTZMetrics,
     region_grid: list[list[dict[str, Any]]],
     exit_on_empty: bool = False,
+    detector_router: DetectorRouter | None = None,
 ):
     next_region_update = get_tomorrow_at_time(2)
     config_subscriber = CameraConfigUpdateSubscriber(
@@ -411,6 +418,18 @@ def process_frames(
             ]
 
             for region in regions:
+                if detector_router is not None:
+                    object_type_in_region = set(
+                        obj["label"]
+                        for obj in object_tracker.tracked_objects.values()
+                        if obj.get("region") == region
+                    )
+                    primary_queue, _ = detector_router.get_queue(
+                        object_type_in_region,
+                        is_motion_region=len(object_type_in_region) == 0,
+                    )
+                    object_detector.detection_queue = primary_queue
+
                 detections.extend(
                     detect(
                         camera_config.detect,
