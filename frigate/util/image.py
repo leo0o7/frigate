@@ -636,6 +636,10 @@ def get_yuv_crop(frame_shape, crop):
     return y, u1, u2, v1, v2
 
 
+_yuv_buffer: np.ndarray | None = None
+_yuv_buffer_size: int | None = None
+
+
 def yuv_crop_and_resize(frame, region, height=None):
     # Crops and resizes a YUV frame while maintaining aspect ratio
     # https://stackoverflow.com/a/57022634
@@ -663,9 +667,12 @@ def yuv_crop_and_resize(frame, region, height=None):
     # make sure the size is a multiple of 4
     # TODO: this should be based on the size after resize now
     size = (region[3] - region[1]) // 4 * 4
-    yuv_cropped_frame = np.zeros((size + size // 2, size), np.uint8)
-    # fill in black
-    yuv_cropped_frame[:] = 128
+
+    global _yuv_buffer, _yuv_buffer_size
+    if _yuv_buffer is None or _yuv_buffer_size != size:
+        _yuv_buffer = np.full((size + size // 2, size), 128, np.uint8)
+        _yuv_buffer_size = size
+    yuv_cropped_frame = _yuv_buffer
     yuv_cropped_frame[0:size, 0:size] = 16
 
     # copy the y channel
