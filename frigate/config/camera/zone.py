@@ -2,6 +2,7 @@
 import logging
 from typing import Optional, Union
 
+import cv2
 import numpy as np
 from pydantic import BaseModel, Field, PrivateAttr, field_validator, model_validator
 
@@ -65,6 +66,7 @@ class ZoneConfig(BaseModel):
     )
     _color: Optional[tuple[int, int, int]] = PrivateAttr()
     _contour: np.ndarray = PrivateAttr()
+    _bbox: Optional[tuple[int, int, int, int]] = PrivateAttr()
 
     @property
     def color(self) -> tuple[int, int, int]:
@@ -73,6 +75,10 @@ class ZoneConfig(BaseModel):
     @property
     def contour(self) -> np.ndarray:
         return self._contour
+
+    @property
+    def bbox(self) -> Optional[tuple[int, int, int, int]]:
+        return self._bbox
 
     def get_formatted_name(self, zone_name: str) -> str:
         """Return the friendly name if set, otherwise return a formatted version of the zone name."""
@@ -121,6 +127,7 @@ class ZoneConfig(BaseModel):
 
         self._color = config.get("color", (0, 0, 0))
         self._contour = config.get("contour", np.array([]))
+        self._bbox = None
 
     def generate_contour(self, frame_shape: tuple[int, int]):
         coordinates = self.coordinates
@@ -187,3 +194,8 @@ class ZoneConfig(BaseModel):
                 )
         else:
             self._contour = np.array([])
+
+        if self._contour.size > 0:
+            self._bbox = cv2.boundingRect(self._contour)
+        else:
+            self._bbox = None

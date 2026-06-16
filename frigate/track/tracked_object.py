@@ -196,6 +196,14 @@ class TrackedObject:
             contour = zone.contour
             zone_score = self.zone_presence.get(name, 0) + 1
 
+            # fast AABB rejection: skip pointPolygonTest if outside bounding box
+            zone_bbox = zone.bbox
+            if zone_bbox is not None and not (
+                zone_bbox[0] <= bottom_center[0] <= zone_bbox[0] + zone_bbox[2]
+                and zone_bbox[1] <= bottom_center[1] <= zone_bbox[1] + zone_bbox[3]
+            ):
+                continue
+
             # check if the object is in the zone
             if cv2.pointPolygonTest(contour, bottom_center, False) >= 0:
                 # if the object passed the filters once, dont apply again
