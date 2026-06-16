@@ -1,6 +1,7 @@
 """Tests for parse_preset_hardware_acceleration_encode and encode presets."""
 
 import unittest
+from unittest.mock import patch
 
 from frigate.ffmpeg_presets import (
     PRESETS_HW_ACCEL_ENCODE_BIRDSEYE,
@@ -46,7 +47,8 @@ class TestPreviewEncodePresets(unittest.TestCase):
         )
         assert "libx264" in result
 
-    def test_preview_nvidia_uses_nvenc(self):
+    @patch("frigate.util.nvenc_session.acquire_nvenc_session", return_value=True)
+    def test_preview_nvidia_uses_nvenc(self, _mock_acquire):
         result = parse_preset_hardware_acceleration_encode(
             self.ffmpeg_path,
             "preset-nvidia",
@@ -116,7 +118,8 @@ class TestBirdseyeEncodePresets(unittest.TestCase):
         )
         assert "libx264" in result
 
-    def test_birdseye_nvidia_uses_nvenc(self):
+    @patch("frigate.util.nvenc_session.acquire_nvenc_session", return_value=True)
+    def test_birdseye_nvidia_uses_nvenc(self, _mock_acquire):
         result = parse_preset_hardware_acceleration_encode(
             self.ffmpeg_path,
             "preset-nvidia",
@@ -152,7 +155,8 @@ class TestBirdseyeEncodePresets(unittest.TestCase):
         nvidia_preset = PRESETS_HW_ACCEL_ENCODE_BIRDSEYE["preset-nvidia"]
         assert "h264_nvenc" in nvidia_preset
 
-    def test_birdseye_ffmpeg_converter_uses_encode_config(self):
+    @patch("frigate.util.nvenc_session.acquire_nvenc_session", return_value=True)
+    def test_birdseye_ffmpeg_converter_uses_encode_config(self, _mock_acquire):
         """Test that FFMpegConverter builds correct command with encode config."""
         from frigate.config.camera.encode import EncodeHardwareConfig
 
@@ -202,3 +206,190 @@ class TestOutdatedComment(unittest.TestCase):
             content = f.read()
         assert "only done on CPU" not in content
         assert "encoding of previews" not in content
+
+
+class TestNvencSessionFallback(unittest.TestCase):
+    """Tests that NVENC session exhaustion causes CPU fallback."""
+
+    def setUp(self):
+        self.ffmpeg_path = "/usr/bin/ffmpeg"
+        self.input = (
+            "-threads 1 -f rawvideo -pix_fmt yuv420p -video_size 1280x720 -i pipe:"
+        )
+        self.output = "-threads 1 -f mpegts -s 1280x720 pipe:"
+
+    @patch("frigate.util.nvenc_session.acquire_nvenc_session", return_value=False)
+    def test_falls_back_when_nvenc_session_exhausted(self, _mock_acquire):
+        """When NVENC session limit is reached, fall back to default CPU preset."""
+        result = parse_preset_hardware_acceleration_encode(
+            self.ffmpeg_path,
+            "preset-nvidia",
+            input=self.input,
+            output=self.output,
+            type=EncodeTypeEnum.birdseye,
+        )
+        assert "libx264" in result
+        assert "nvenc" not in result
+        _mock_acquire.assert_called_once()
+
+    @patch("frigate.util.nvenc_session.acquire_nvenc_session", return_value=False)
+    def test_falls_back_on_preview_when_exhausted(self, _mock_acquire):
+        """Preview NVENC also falls back to CPU when sessions exhausted."""
+        result = parse_preset_hardware_acceleration_encode(
+            self.ffmpeg_path,
+            "preset-nvidia",
+            input="-f concat -i /dev/stdin",
+            output="-threads 1 -b:v 9216 /tmp/test.mp4",
+            type=EncodeTypeEnum.preview,
+        )
+        assert "libx264" in result
+        assert "nvenc" not in result
+
+    @patch("frigate.util.nvenc_session.acquire_nvenc_session", return_value=False)
+    def test_falls_back_on_timelapse_when_exhausted(self, _mock_acquire):
+        """Timelapse NVENC also falls back to CPU when sessions exhausted."""
+        result = parse_preset_hardware_acceleration_encode(
+            self.ffmpeg_path,
+            "preset-nvidia",
+            input="-i input.mp4",
+            output="-c:v libx264 output.mp4",
+            type=EncodeTypeEnum.timelapse,
+        )
+        assert "libx264" in result
+        assert "nvenc" not in result
+
+    @patch("frigate.util.nvenc_session.acquire_nvenc_session", return_value=False)
+    def test_default_preset_not_affected_by_session_tracking(self, _mock_acquire):
+        """Default (software) presets should not acquire NVENC sessions."""
+        result = parse_preset_hardware_acceleration_encode(
+            self.ffmpeg_path,
+            "default",
+            input=self.input,
+            output=self.output,
+            type=EncodeTypeEnum.birdseye,
+        )
+        assert "libx264" in result
+        _mock_acquire.assert_not_called()
+
+
+class TestNvencSessionModule(unittest.TestCase):
+    """Tests for frigate.util.nvenc_session module directly."""
+
+    def setUp(self):
+        import frigate.util.nvenc_session as ns
+
+        ns._semaphore = None
+        ns._limit = 2
+
+    def test_acquire_and_release(self):
+        from frigate.util.nvenc_session import (
+            acquire_nvenc_session,
+            release_nvenc_session,
+        )
+
+        assert acquire_nvenc_session(timeout=1.0) is True
+        release_nvenc_session()
+
+    def test_acquire_multiple_until_limit(self):
+        from frigate.util.nvenc_session import (
+            acquire_nvenc_session,
+            release_nvenc_session,
+        )
+
+        assert acquire_nvenc_session(timeout=1.0) is True
+        assert acquire_nvenc_session(timeout=1.0) is True
+
+        assert acquire_nvenc_session(timeout=0.1) is False
+
+        release_nvenc_session()
+        assert acquire_nvenc_session(timeout=1.0) is True
+
+        release_nvenc_session()
+        release_nvenc_session()
+
+    def test_release_without_acquire_is_safe(self):
+        from frigate.util.nvenc_session import (
+            acquire_nvenc_session,
+            release_nvenc_session,
+        )
+
+        release_nvenc_session()
+
+        assert acquire_nvenc_session(timeout=1.0) is True
+        release_nvenc_session()
+
+    def test_double_release_is_safe(self):
+        from frigate.util.nvenc_session import (
+            acquire_nvenc_session,
+            release_nvenc_session,
+        )
+
+        assert acquire_nvenc_session(timeout=1.0) is True
+        release_nvenc_session()
+        release_nvenc_session()
+
+    def test_acquire_after_release_cycles(self):
+        from frigate.util.nvenc_session import (
+            acquire_nvenc_session,
+            release_nvenc_session,
+        )
+
+        for _ in range(5):
+            assert acquire_nvenc_session(timeout=1.0) is True
+            release_nvenc_session()
+
+    def test_concurrent_acquire_release(self):
+        import threading
+        import time
+
+        from frigate.util.nvenc_session import (
+            acquire_nvenc_session,
+            release_nvenc_session,
+        )
+
+        results: list[str] = []
+        errors: list[Exception] = []
+        acquired_lock = threading.Lock()
+        acquired_count = 0
+        all_acquired_ev = threading.Event()
+        release_ev = threading.Event()
+
+        def worker():
+            nonlocal acquired_count
+            try:
+                if acquire_nvenc_session(timeout=0.1):
+                    with acquired_lock:
+                        acquired_count += 1
+                        if acquired_count == 2:
+                            all_acquired_ev.set()
+
+                    release_ev.wait(timeout=10)
+                    results.append("acquired")
+                    release_nvenc_session()
+                    results.append("released")
+                else:
+                    results.append("denied")
+            except Exception as e:
+                errors.append(e)
+
+        threads = [threading.Thread(target=worker) for _ in range(5)]
+        for t in threads:
+            t.start()
+
+        all_acquired_ev.wait(timeout=5)
+        time.sleep(0.5)
+
+        release_ev.set()
+
+        for t in threads:
+            t.join(timeout=5)
+
+        assert len(errors) == 0, f"Errors occurred: {errors}"
+
+        acq = results.count("acquired")
+        rel = results.count("released")
+        den = results.count("denied")
+
+        assert acq == 2, f"Expected 2 acquired, got {acq}: {results}"
+        assert rel == 2, f"Expected 2 released, got {rel}"
+        assert den == 3, f"Expected 3 denied, got {den}"

@@ -296,12 +296,28 @@ def parse_preset_hardware_acceleration_encode(
     if arg.startswith("preset-jetson-") and not os.path.exists("/dev/nvhost-msenc"):
         arg = "default"
 
-    return arg_map.get(arg, arg_map["default"]).format(
+    result = arg_map.get(arg, arg_map["default"]).format(
         ffmpeg_path,
         input,
         output,
         _gpu_selector.get_gpu_arg(arg, gpu),
     )
+
+    # NVENC session tracking: if the resolved preset uses NVENC,
+    # acquire a slot. Fall back to CPU software encoding if the
+    # session limit is reached.
+    if "nvenc" in result:
+        from frigate.util.nvenc_session import acquire_nvenc_session
+
+        if not acquire_nvenc_session():
+            logger.warning(
+                "NVENC session limit reached for %s encode, "
+                "falling back to software encoding",
+                type.value,
+            )
+            return arg_map["default"].format(ffmpeg_path, input, output)
+
+    return result
 
 
 PRESETS_INPUT = {

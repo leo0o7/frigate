@@ -786,6 +786,8 @@ class RecordingExporter(threading.Thread):
         return ffmpeg_cmd, playlist_lines
 
     def run(self) -> None:
+        from frigate.util.nvenc_session import release_nvenc_session
+
         logger.debug(
             f"Beginning export for {self.camera} from {self.start_time} to {self.end_time}"
         )
@@ -852,6 +854,9 @@ class RecordingExporter(threading.Thread):
                 f"Export with hardware acceleration failed, retrying without hwaccel for {self.export_id}"
             )
 
+            # Release the HW session before retrying with CPU
+            release_nvenc_session()
+
             if self.playback_source == PlaybackSourceEnum.recordings:
                 ffmpeg_cmd, playlist_lines = self.get_record_export_command(
                     video_path, use_hwaccel=False
@@ -864,6 +869,9 @@ class RecordingExporter(threading.Thread):
             returncode, stderr = self._run_ffmpeg_with_progress(
                 ffmpeg_cmd, playlist_lines, step="encoding_retry"
             )
+
+        # Release any remaining HW session after all encoding attempts
+        release_nvenc_session()
 
         Path(self._chapter_metadata_path()).unlink(missing_ok=True)
 

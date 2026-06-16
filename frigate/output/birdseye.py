@@ -239,6 +239,8 @@ class FFMpegConverter(threading.Thread):
             return False
 
     def exit(self) -> None:
+        from frigate.util.nvenc_session import release_nvenc_session
+
         if self.bd_pipe:
             os.close(self.bd_pipe)
 
@@ -248,6 +250,8 @@ class FFMpegConverter(threading.Thread):
         except sp.TimeoutExpired:
             self.process.kill()
             self.process.communicate()
+
+        release_nvenc_session()
 
     def run(self) -> None:
         while not self.stop_event.is_set():
