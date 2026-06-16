@@ -142,12 +142,17 @@ class CameraMaintainer(threading.Thread):
             except FileExistsError:
                 pass
 
-        default_detector = next(iter(self.detection_queues))
+        detector_name = (
+            config.objects.detector
+            if config.objects.detector
+            else next(iter(self.detection_queues))
+        )
+        detection_queue = self.detection_queues[detector_name]
         camera_process = CameraTracker(
             config,
             self.config.model,
             self.config.model.merged_labelmap,
-            self.detection_queues[default_detector],
+            detection_queue,
             self.detected_frames_queue,
             self.camera_metrics[name],
             self.ptz_metrics[name],

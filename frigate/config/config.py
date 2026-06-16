@@ -711,6 +711,33 @@ class FrigateConfig(FrigateBaseModel):
                     "'embeddings' in its roles for semantic search."
                 )
 
+        # validate per-camera detector references
+        valid_detectors = set(self.detectors.keys())
+
+        for camera_name, camera in self.cameras.items():
+            obj = camera.objects
+            if obj.detector and obj.detector not in valid_detectors:
+                raise ValueError(
+                    f"Camera '{camera_name}' references detector "
+                    f"'{obj.detector}' which is not defined in the "
+                    "detectors section."
+                )
+
+            for label, assignment in obj.object_detectors.items():
+                if assignment.primary and assignment.primary not in valid_detectors:
+                    raise ValueError(
+                        f"Camera '{camera_name}', object '{label}' "
+                        f"references primary detector '{assignment.primary}' "
+                        "which is not defined in the detectors section."
+                    )
+                if assignment.secondary and assignment.secondary not in valid_detectors:
+                    raise ValueError(
+                        f"Camera '{camera_name}', object '{label}' "
+                        f"references secondary detector "
+                        f"'{assignment.secondary}' which is not defined "
+                        "in the detectors section."
+                    )
+
         # set default min_score for object attributes
         for attribute in self.model.all_attributes:
             existing = self.objects.filters.get(attribute)

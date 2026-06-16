@@ -1,14 +1,43 @@
 from typing import Any, Optional, Union
 
 from pydantic import Field, PrivateAttr, field_serializer, field_validator
+from typing_extensions import Literal
 
 from ..base import FrigateBaseModel
 from .mask import ObjectMaskConfig
 
-__all__ = ["ObjectConfig", "GenAIObjectConfig", "FilterConfig"]
+__all__ = [
+    "ObjectConfig",
+    "GenAIObjectConfig",
+    "FilterConfig",
+    "ObjectDetectorAssignment",
+]
 
 
 DEFAULT_TRACKED_OBJECTS = ["person"]
+
+
+class ObjectDetectorAssignment(FrigateBaseModel):
+    primary: str = Field(
+        default="",
+        title="Primary detector",
+        description="Detector name to use for this object type. Uses camera default if empty.",
+    )
+    secondary: Optional[str] = Field(
+        default=None,
+        title="Secondary detector",
+        description="Detector name for re-scoring when primary result is below threshold.",
+    )
+    secondary_trigger: Optional[Literal["low_confidence", "always", "never"]] = Field(
+        default=None,
+        title="Secondary trigger condition",
+        description="When to invoke the secondary detector.",
+    )
+    secondary_threshold: float = Field(
+        default=0.5,
+        title="Secondary confidence threshold",
+        description="Objects below this confidence trigger secondary detection.",
+    )
 
 
 class FilterConfig(FrigateBaseModel):
@@ -138,6 +167,16 @@ class ObjectConfig(FrigateBaseModel):
         default=DEFAULT_TRACKED_OBJECTS,
         title="Objects to track",
         description="List of object labels to track for all cameras; can be overridden per-camera.",
+    )
+    detector: str = Field(
+        default="",
+        title="Default detector for this camera",
+        description="Detector name to use for all objects not explicitly overridden. Uses the first configured detector if empty.",
+    )
+    object_detectors: dict[str, ObjectDetectorAssignment] = Field(
+        default_factory=dict,
+        title="Per-object-type detector overrides",
+        description="Fine-grained detector routing for specific object labels.",
     )
     filters: dict[str, FilterConfig] = Field(
         default_factory=dict,

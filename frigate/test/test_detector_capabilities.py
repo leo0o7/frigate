@@ -14,6 +14,10 @@ mock_onnxruntime = patch.dict(
 )
 mock_onnxruntime.start()
 
+from frigate.config.camera.objects import (  # noqa: E402
+    ObjectConfig,
+    ObjectDetectorAssignment,
+)
 from frigate.detectors.detector_config import (  # noqa: E402
     BaseDetectorConfig,
     DetectorCapabilities,
@@ -176,3 +180,54 @@ class TestAllPluginsProvideCapabilities(unittest.TestCase):
             self.assertGreater(len(caps.supported_precisions), 0)
             self.assertGreater(caps.max_input_width, 0)
             self.assertGreater(caps.max_input_height, 0)
+
+
+class TestObjectDetectorAssignment(unittest.TestCase):
+    """ObjectDetectorAssignment model works correctly."""
+
+    def test_defaults(self):
+        a = ObjectDetectorAssignment()
+        self.assertEqual(a.primary, "")
+        self.assertIsNone(a.secondary)
+        self.assertIsNone(a.secondary_trigger)
+        self.assertEqual(a.secondary_threshold, 0.5)
+
+    def test_with_values(self):
+        a = ObjectDetectorAssignment(
+            primary="coral",
+            secondary="gpu",
+            secondary_trigger="low_confidence",
+            secondary_threshold=0.3,
+        )
+        self.assertEqual(a.primary, "coral")
+        self.assertEqual(a.secondary, "gpu")
+        self.assertEqual(a.secondary_trigger, "low_confidence")
+        self.assertEqual(a.secondary_threshold, 0.3)
+
+
+class TestObjectConfigDetectorFields(unittest.TestCase):
+    """ObjectConfig detector routing fields work correctly."""
+
+    def test_defaults(self):
+        c = ObjectConfig()
+        self.assertEqual(c.detector, "")
+        self.assertEqual(c.object_detectors, {})
+
+    def test_with_detector(self):
+        c = ObjectConfig(detector="coral")
+        self.assertEqual(c.detector, "coral")
+
+    def test_with_object_detectors(self):
+        c = ObjectConfig(
+            detector="coral",
+            object_detectors={
+                "person": ObjectDetectorAssignment(primary="coral"),
+                "package": ObjectDetectorAssignment(
+                    primary="gpu", secondary_trigger="always"
+                ),
+            },
+        )
+        self.assertEqual(c.detector, "coral")
+        self.assertEqual(c.object_detectors["person"].primary, "coral")
+        self.assertEqual(c.object_detectors["package"].primary, "gpu")
+        self.assertEqual(c.object_detectors["package"].secondary_trigger, "always")
