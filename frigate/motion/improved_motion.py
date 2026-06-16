@@ -86,8 +86,11 @@ class ImprovedMotionDetector(MotionDetector):
         # Improve contrast
         if self.config.improve_contrast:
             # TODO tracking moving average of min/max to avoid sudden contrast changes
-            min_value = np.percentile(resized_frame, 4).astype(np.uint8)
-            max_value = np.percentile(resized_frame, 96).astype(np.uint8)
+            hist = cv2.calcHist([resized_frame], [0], None, [256], [0, 256]).ravel()
+            cdf = hist.cumsum()
+            total = resized_frame.size
+            min_value = np.searchsorted(cdf, total * 0.04).astype(np.uint8)
+            max_value = np.searchsorted(cdf, total * 0.96).astype(np.uint8)
             # skip contrast calcs if the image is a single color
             if min_value < max_value:
                 # keep track of the last 50 contrast values
