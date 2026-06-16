@@ -143,6 +143,51 @@ for name in list(go2rtc_config.get("streams", {})):
             )
             del go2rtc_config["streams"][name]
 
+# Auto-register camera RTSP streams with go2rtc for cameras that don't
+# have an explicit go2rtc stream configured.  This makes cameras use
+# go2rtc WebRTC/MSE for live viewing instead of the CPU-bound JSMpeg
+# fallback without requiring manual go2rtc configuration.
+cameras: dict[str, Any] = config.get("cameras", {})
+
+for camera_name, camera_config in cameras.items():
+    if "streams" in go2rtc_config and camera_name in go2rtc_config["streams"]:
+        continue
+
+    ffmpeg: dict[str, Any] = camera_config.get("ffmpeg", {})
+    inputs: list[dict[str, Any]] = ffmpeg.get("inputs", [])
+
+    if not inputs:
+        continue
+
+    primary_path: str | None = None
+
+    for input in inputs:
+        if "record" in input.get("roles", []):
+            primary_path = input.get("path")
+            break
+
+    if primary_path is None:
+        primary_path = inputs[0].get("path")
+
+    if primary_path is None:
+        continue
+
+    try:
+        formatted_path = substitute_frigate_vars(primary_path)
+    except KeyError as e:
+        print(
+            f"[ERROR] Invalid substitution found for camera '{camera_name}' input path: {e}"
+        )
+        continue
+
+    if is_restricted_go2rtc_source(formatted_path):
+        continue
+
+    if "streams" not in go2rtc_config:
+        go2rtc_config["streams"] = {}
+
+    go2rtc_config["streams"][camera_name] = formatted_path
+
 # add birdseye restream stream if enabled
 if config.get("birdseye", {}).get("restream", False):
     birdseye: dict[str, Any] = config.get("birdseye")

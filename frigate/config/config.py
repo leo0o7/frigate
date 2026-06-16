@@ -276,6 +276,49 @@ def verify_valid_live_stream_names(
             )
 
 
+def _auto_register_go2rtc_stream(
+    frigate_config: FrigateConfig,
+    camera_name: str,
+    camera_config: CameraConfig,
+) -> None:
+    """Auto-register a go2rtc stream for a camera that has an RTSP input.
+
+    When a camera's live.streams reference a go2rtc stream name that
+    does not exist in the go2rtc config, automatically add it using
+    the camera's primary RTSP input (preferring the input with the
+    'record' role).  This makes cameras use go2rtc WebRTC/MSE for live
+    viewing instead of the CPU-bound JSMpeg fallback without requiring
+    manual go2rtc configuration.
+    """
+    inputs = camera_config.ffmpeg.inputs
+
+    if not inputs:
+        return
+
+    primary_path = None
+
+    for input in inputs:
+        if "record" in input.roles:
+            primary_path = input.path
+            break
+
+    if primary_path is None:
+        primary_path = inputs[0].path
+
+    go2rtc_dict = frigate_config.go2rtc.model_dump()
+    existing_streams = go2rtc_dict.get("streams", {})
+    added = False
+
+    for stream_name in camera_config.live.streams.values():
+        if stream_name not in existing_streams:
+            existing_streams[stream_name] = primary_path
+            added = True
+
+    if added:
+        go2rtc_dict["streams"] = existing_streams
+        frigate_config.go2rtc = RestreamConfig(**go2rtc_dict)
+
+
 def verify_recording_segments_setup_with_reasonable_time(
     camera_config: CameraConfig,
 ) -> None:
@@ -1011,6 +1054,11 @@ class FrigateConfig(FrigateBaseModel):
             # Set live view stream if none is set
             if not camera_config.live.streams:
                 camera_config.live.streams = {name: name}
+
+            # Auto-register go2rtc streams for cameras with RTSP inputs when
+            # no explicit go2rtc stream is configured, so live view uses
+            # go2rtc WebRTC/MSE instead of the CPU-bound JSMpeg fallback.
+            _auto_register_go2rtc_stream(self, name, camera_config)
 
             # generate the ffmpeg commands
             camera_config.create_ffmpeg_cmds()
