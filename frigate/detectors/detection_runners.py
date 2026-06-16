@@ -18,6 +18,23 @@ logger = logging.getLogger(__name__)
 # Process-wide lock serializing all OpenVINO compile/inference calls
 _OPENVINO_LOCK = threading.Lock()
 
+# Map ONNX type strings to numpy dtypes for GPU-pointer binding.
+_ONNX_TYPE_TO_NUMPY = {
+    "tensor(float)": np.float32,
+    "tensor(float16)": np.float16,
+    "tensor(int64)": np.int64,
+    "tensor(int32)": np.int32,
+    "tensor(int8)": np.int8,
+    "tensor(uint8)": np.uint8,
+    "tensor(bool)": np.bool_,
+    "tensor(double)": np.float64,
+}
+
+
+def _onnx_type_str_to_numpy(type_str: str) -> np.dtype:
+    """Convert an ONNX type string (e.g. ``\"tensor(float)\"``) to numpy dtype."""
+    return _ONNX_TYPE_TO_NUMPY.get(type_str, np.float32)
+
 
 def is_arm64_platform() -> bool:
     """Check if we're running on an ARM platform."""
@@ -217,6 +234,10 @@ class CudaGraphRunner(BaseModelRunner):
         self._output_names: list[str] | None = None
         self._input_ortvalue: ort.OrtValue | None = None
         self._output_ortvalues: ort.OrtValue | None = None
+        # GPU-pipeline attributes (pre-allocated device pointers)
+        self._gpu_mode = False
+        self._gpu_input_ptr: int | None = None
+        self._gpu_output_ptr: int | None = None
 
     def get_input_names(self) -> list[str]:
         """Get input names for the model."""
@@ -225,6 +246,109 @@ class CudaGraphRunner(BaseModelRunner):
     def get_input_width(self) -> int:
         """Get the input width of the model."""
         return self._session.get_inputs()[0].shape[3]
+
+    # ------------------------------------------------------------------
+    # GPU-pipeline extension: bind pre-existing device pointers
+    # ------------------------------------------------------------------
+
+    def bind_gpu_input(self, gpu_ptr: int, size: int) -> None:
+        """Bind a pre-allocated GPU memory region as the model input.
+
+        Args:
+            gpu_ptr: CUDA device pointer to the input tensor.
+            size: Size of the input tensor in bytes (for validation).
+
+        Raises:
+            ValueError: If *gpu_ptr* or *size* is zero.
+        """
+        if not gpu_ptr:
+            raise ValueError("gpu_ptr must be non-zero")
+        if not size:
+            raise ValueError("size must be non-zero")
+
+        self._ensure_io_binding()
+        inp = self._session.get_inputs()[0]
+        # Infer element type from the ONNX type string ("tensor(float)" → np.float32)
+        dtype = _onnx_type_str_to_numpy(inp.type)
+        shape = [1] + list(inp.shape[1:]) if inp.shape else [1]
+
+        self._io_binding.bind_input(
+            inp.name,
+            "cuda",
+            self._cuda_device_id,
+            dtype,
+            shape,
+            gpu_ptr,
+        )
+        self._gpu_input_ptr = gpu_ptr
+        self._gpu_mode = True
+
+    def bind_gpu_output(self, gpu_ptr: int, size: int) -> None:
+        """Bind a pre-allocated GPU memory region as the model output.
+
+        Args:
+            gpu_ptr: CUDA device pointer for the output tensor.
+            size: Size of the output buffer in bytes.
+
+        Raises:
+            ValueError: If *gpu_ptr* or *size* is zero.
+        """
+        if not gpu_ptr:
+            raise ValueError("gpu_ptr must be non-zero")
+        if not size:
+            raise ValueError("size must be non-zero")
+
+        self._ensure_io_binding()
+        out = self._session.get_outputs()[0]
+        dtype = _onnx_type_str_to_numpy(out.type)
+        shape = [1] + list(out.shape[1:]) if out.shape else [1]
+
+        self._io_binding.bind_output(
+            out.name,
+            "cuda",
+            self._cuda_device_id,
+            dtype,
+            shape,
+            gpu_ptr,
+        )
+        self._gpu_output_ptr = gpu_ptr
+
+    def replay(self) -> None:
+        """Replay the captured CUDA graph using currently bound GPU pointers.
+
+        Unlike ``run()``, this path does **not** call ``update_inplace()``
+        and does **not** copy results to CPU — use ``copy_results_to_cpu()``
+        to retrieve them.
+
+        Raises:
+            RuntimeError: If ``bind_gpu_input`` / ``bind_gpu_output`` have
+                not been called yet.
+        """
+        if not self._gpu_mode:
+            raise RuntimeError(
+                "replay() requires bind_gpu_input() and bind_gpu_output() "
+                "to be called first"
+            )
+        self._ensure_io_binding()
+        ro = ort.RunOptions()
+        self._session.run_with_iobinding(self._io_binding, ro)
+
+    def copy_results_to_cpu(self) -> list[np.ndarray]:
+        """Copy output tensors from the bound GPU output to CPU.
+
+        Returns:
+            A list of numpy arrays, one per model output.
+        """
+        self._ensure_io_binding()
+        return self._io_binding.copy_outputs_to_cpu()
+
+    def _ensure_io_binding(self) -> None:
+        """Create the IOBinding and cache input / output metadata once."""
+        if self._io_binding is not None:
+            return
+        self._io_binding = self._session.io_binding()
+        self._input_name = self._session.get_inputs()[0].name
+        self._output_names = [o.name for o in self._session.get_outputs()]
 
     def run(self, input: dict[str, Any]):
         # Extract the single tensor input (assuming one input)
