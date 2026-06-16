@@ -1291,7 +1291,7 @@ def create_thumbnail(
     frame = cv2.cvtColor(cropped_yuv, cv2.COLOR_YUV2BGR_I420)
     width = int(height * frame.shape[1] / frame.shape[0])
     frame = cv2.resize(frame, dsize=(width, height), interpolation=cv2.INTER_AREA)
-    ret, jpg = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 100])
+    ret, jpg = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
 
     if ret:
         return jpg.tobytes()
