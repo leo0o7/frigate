@@ -17,7 +17,12 @@ import numpy as np
 
 from frigate.comms.inter_process import InterProcessRequestor
 from frigate.config import BirdseyeModeEnum, FfmpegConfig, FrigateConfig
+from frigate.config.camera.encode import EncodeHardwareConfig
 from frigate.const import BASE_DIR, BIRDSEYE_PIPE, INSTALL_DIR, UPDATE_BIRDSEYE_LAYOUT
+from frigate.ffmpeg_presets import (
+    EncodeTypeEnum,
+    parse_preset_hardware_acceleration_encode,
+)
 from frigate.output.ws_auth import ws_has_camera_access
 from frigate.util.image import (
     SharedMemoryFrameManager,
@@ -125,6 +130,7 @@ class FFMpegConverter(threading.Thread):
         out_height: int,
         quality: int,
         birdseye_rtsp: bool = False,
+        encode_config: EncodeHardwareConfig | None = None,
     ):
         super().__init__(name="birdseye_output_converter")
         self.camera = "birdseye"
@@ -135,32 +141,55 @@ class FFMpegConverter(threading.Thread):
         if birdseye_rtsp:
             self.recreate_birdseye_pipe()
 
-        ffmpeg_cmd = [
-            ffmpeg.ffmpeg_path,
-            "-threads",
-            "1",
-            "-f",
-            "rawvideo",
-            "-pix_fmt",
-            "yuv420p",
-            "-video_size",
-            f"{in_width}x{in_height}",
-            "-i",
-            "pipe:",
-            "-threads",
-            "1",
-            "-f",
-            "mpegts",
-            "-s",
-            f"{out_width}x{out_height}",
-            "-codec:v",
-            "mpeg1video",
-            "-q",
-            f"{quality}",
-            "-bf",
-            "0",
-            "pipe:",
-        ]
+        # Determine if we should use a hardware encode preset
+        if (
+            encode_config
+            and isinstance(encode_config.hwaccel_args, str)
+            and encode_config.hwaccel_args
+            and encode_config.hwaccel_args != "default"
+            and encode_config.hwaccel_args not in ["", "auto"]
+        ):
+            input_args = (
+                f"-threads 1 -f rawvideo -pix_fmt yuv420p"
+                f" -video_size {in_width}x{in_height} -i pipe:"
+            )
+            output_args = f"-threads 1 -f mpegts -s {out_width}x{out_height} pipe:"
+            ffmpeg_cmd_str = parse_preset_hardware_acceleration_encode(
+                ffmpeg.ffmpeg_path,
+                encode_config.hwaccel_args,
+                input=input_args,
+                output=output_args,
+                type=EncodeTypeEnum.birdseye,
+                gpu=encode_config.gpu,
+            )
+            ffmpeg_cmd = ffmpeg_cmd_str.split(" ")
+        else:
+            ffmpeg_cmd = [
+                ffmpeg.ffmpeg_path,
+                "-threads",
+                "1",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "yuv420p",
+                "-video_size",
+                f"{in_width}x{in_height}",
+                "-i",
+                "pipe:",
+                "-threads",
+                "1",
+                "-f",
+                "mpegts",
+                "-s",
+                f"{out_width}x{out_height}",
+                "-codec:v",
+                "mpeg1video",
+                "-q",
+                f"{quality}",
+                "-bf",
+                "0",
+                "pipe:",
+            ]
 
         self.process = sp.Popen(
             ffmpeg_cmd,
@@ -812,6 +841,7 @@ class Birdseye:
             canvas_height,
             config.birdseye.quality,
             config.birdseye.restream,
+            encode_config=config.birdseye.encode,
         )
         self.broadcaster = BroadcastThread(
             "birdseye",

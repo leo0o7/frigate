@@ -1,0 +1,1 @@
+../docs/optimization/hardware-accelerated-encoding/issues/002-default-birdseye-to-nvenc-when-cuda.md

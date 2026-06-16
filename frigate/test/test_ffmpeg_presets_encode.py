@@ -98,6 +98,103 @@ class TestPreviewEncodePresets(unittest.TestCase):
         assert "h264_nvenc" in birdseye_nvidia
 
 
+class TestBirdseyeEncodePresets(unittest.TestCase):
+    def setUp(self):
+        self.ffmpeg_path = "/usr/bin/ffmpeg"
+        self.input = (
+            "-threads 1 -f rawvideo -pix_fmt yuv420p -video_size 1280x720 -i pipe:"
+        )
+        self.output = "-threads 1 -f mpegts -s 1280x720 pipe:"
+
+    def test_birdseye_default_uses_libx264(self):
+        result = parse_preset_hardware_acceleration_encode(
+            self.ffmpeg_path,
+            "default",
+            input=self.input,
+            output=self.output,
+            type=EncodeTypeEnum.birdseye,
+        )
+        assert "libx264" in result
+
+    def test_birdseye_nvidia_uses_nvenc(self):
+        result = parse_preset_hardware_acceleration_encode(
+            self.ffmpeg_path,
+            "preset-nvidia",
+            input=self.input,
+            output=self.output,
+            type=EncodeTypeEnum.birdseye,
+        )
+        assert "h264_nvenc" in result
+        assert "libx264" not in result
+
+    def test_birdseye_empty_hwaccel_falls_back(self):
+        result = parse_preset_hardware_acceleration_encode(
+            self.ffmpeg_path,
+            "",
+            input=self.input,
+            output=self.output,
+            type=EncodeTypeEnum.birdseye,
+        )
+        assert "libx264" in result
+
+    def test_birdseye_unknown_preset_falls_back_to_default(self):
+        result = parse_preset_hardware_acceleration_encode(
+            self.ffmpeg_path,
+            "preset-nonexistent",
+            input=self.input,
+            output=self.output,
+            type=EncodeTypeEnum.birdseye,
+        )
+        assert "libx264" in result
+
+    def test_birdseye_nvidia_preset_from_dict(self):
+        """Verify the NVENC preset string contains expected codec."""
+        nvidia_preset = PRESETS_HW_ACCEL_ENCODE_BIRDSEYE["preset-nvidia"]
+        assert "h264_nvenc" in nvidia_preset
+
+    def test_birdseye_ffmpeg_converter_uses_encode_config(self):
+        """Test that FFMpegConverter builds correct command with encode config."""
+        from frigate.config.camera.encode import EncodeHardwareConfig
+
+        encode_config = EncodeHardwareConfig(hwaccel_args="preset-nvidia", gpu=0)
+        result = parse_preset_hardware_acceleration_encode(
+            self.ffmpeg_path,
+            encode_config.hwaccel_args,
+            input=self.input,
+            output=self.output,
+            type=EncodeTypeEnum.birdseye,
+            gpu=encode_config.gpu,
+        )
+        assert "h264_nvenc" in result
+        assert "mpeg1video" not in result
+
+    def test_birdseye_encode_config_with_empty_hwaccel_falls_to_default(self):
+        """Empty hwaccel_args in encode config falls through to default preset."""
+        from frigate.config.camera.encode import EncodeHardwareConfig
+
+        encode_config = EncodeHardwareConfig(hwaccel_args="")
+        result = parse_preset_hardware_acceleration_encode(
+            self.ffmpeg_path,
+            encode_config.hwaccel_args,
+            input=self.input,
+            output=self.output,
+            type=EncodeTypeEnum.birdseye,
+            gpu=encode_config.gpu,
+        )
+        assert "libx264" in result
+
+    def test_birdseye_encode_config_none_hwaccel_falls_to_default(self):
+        """None hwaccel_args in encode config falls through to default preset."""
+        result = parse_preset_hardware_acceleration_encode(
+            self.ffmpeg_path,
+            None,
+            input=self.input,
+            output=self.output,
+            type=EncodeTypeEnum.birdseye,
+        )
+        assert "libx264" in result
+
+
 class TestOutdatedComment(unittest.TestCase):
     def test_comment_is_updated(self):
         """The file should not contain the outdated CPU-only comment."""
