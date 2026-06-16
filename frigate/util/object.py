@@ -23,7 +23,6 @@ from frigate.util.image import (
     area,
     calculate_region,
     clipped,
-    intersection,
     intersection_over_union,
     yuv_region_2_bgr,
     yuv_region_2_rgb,
@@ -546,44 +545,60 @@ def reduce_detections(
 
         consolidated_detections = []
         for group in detected_object_groups.values():
-            # if the group only has 1 item, skip
-            if len(group) == 1:
+            n = len(group)
+
+            if n == 1:
                 consolidated_detections.append(group[0])
                 continue
 
             # sort smallest to largest by area
             sorted_by_area = sorted(group, key=lambda g: g[3])
 
-            for current_detection_idx in range(0, len(sorted_by_area)):
-                current_detection = sorted_by_area[current_detection_idx]
-                current_label = current_detection[0]
-                current_box = current_detection[2]
-                overlap = 0
-                for to_check_idx in range(
-                    min(current_detection_idx + 1, len(sorted_by_area)),
-                    len(sorted_by_area),
-                ):
-                    to_check = sorted_by_area[to_check_idx][2]
+            # extract boxes as (n, 4) array and compute areas
+            boxes = np.array([d[2] for d in sorted_by_area], dtype=np.float32)
+            areas_arr = (boxes[:, 2] - boxes[:, 0] + 1) * (
+                boxes[:, 3] - boxes[:, 1] + 1
+            )
 
-                    # if area of current detection / area of check < 5% they should not be compared
-                    # this covers cases where a large car parked in a driveway doesn't block detections
-                    # of cars in the street behind it
-                    if area(current_box) / area(to_check) < 0.05:
-                        continue
+            label = sorted_by_area[0][0]
+            threshold = LABEL_CONSOLIDATION_MAP.get(label, LABEL_CONSOLIDATION_DEFAULT)
 
-                    intersect_box = intersection(current_box, to_check)
-                    # if % of smaller detection is inside of another detection, consolidate
-                    if intersect_box is not None and area(intersect_box) / area(
-                        current_box
-                    ) > LABEL_CONSOLIDATION_MAP.get(
-                        current_label, LABEL_CONSOLIDATION_DEFAULT
-                    ):
-                        overlap = 1
-                        break
-                if overlap == 0:
-                    consolidated_detections.append(
-                        sorted_by_area[current_detection_idx]
-                    )
+            keep = np.ones(n, dtype=bool)
+
+            for i in range(n - 1):
+                if not keep[i]:
+                    continue
+
+                # larger detection indices (j > i)
+                j_indices = np.arange(i + 1, n)
+
+                # area ratio pre-filter: area(current) / area(larger) >= 0.05
+                area_ratio = areas_arr[i] / areas_arr[j_indices]
+                valid = area_ratio >= 0.05
+
+                if not np.any(valid):
+                    continue
+
+                valid_j = j_indices[valid]
+                larger_boxes = boxes[valid_j]
+
+                # compute intersection for all valid larger detections at once
+                ix1 = np.maximum(boxes[i, 0], larger_boxes[:, 0])
+                iy1 = np.maximum(boxes[i, 1], larger_boxes[:, 1])
+                ix2 = np.minimum(boxes[i, 2], larger_boxes[:, 2])
+                iy2 = np.minimum(boxes[i, 3], larger_boxes[:, 3])
+
+                intersect_area = np.maximum(0, ix2 - ix1 + 1) * np.maximum(
+                    0, iy2 - iy1 + 1
+                )
+                overlap_ratio = intersect_area / areas_arr[i]
+
+                if np.any(overlap_ratio > threshold):
+                    keep[i] = False
+
+            for i in range(n):
+                if keep[i]:
+                    consolidated_detections.append(sorted_by_area[i])
 
         return consolidated_detections
 
