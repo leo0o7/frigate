@@ -102,9 +102,15 @@ class OutputProcess(FrigateProcess):
         birdseye: Birdseye | None,
     ) -> None:
         camera_config = self.config.cameras[camera]
-        jsmpeg_cameras[camera] = JsmpegCamera(
-            camera_config, self.config, self.stop_event, websocket_server
-        )
+
+        # Skip JsmpegCamera when camera has a go2rtc stream — the frontend
+        # uses WebRTC/MSE via go2rtc instead of the JSMpeg WebSocket, so
+        # the ffmpeg mpeg1video subprocess would sit idle.
+        go2rtc_streams = self.config.go2rtc.model_dump().get("streams", {})
+        if camera not in go2rtc_streams:
+            jsmpeg_cameras[camera] = JsmpegCamera(
+                camera_config, self.config, self.stop_event, websocket_server
+            )
         preview_recorders[camera] = PreviewRecorder(camera_config)
         preview_write_times[camera] = 0
 
@@ -261,7 +267,7 @@ class OutputProcess(FrigateProcess):
             preview_write_times[camera] = frame_time
 
             # send camera frame to ffmpeg process if websockets are connected
-            if any(
+            if camera in jsmpeg_cameras and any(
                 ws.environ["PATH_INFO"].endswith(camera)
                 and ws_has_camera_access(ws, camera, self.config)
                 for ws in websocket_server.manager
