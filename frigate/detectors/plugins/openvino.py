@@ -7,7 +7,11 @@ from typing_extensions import Literal
 
 from frigate.detectors.detection_api import DetectionApi
 from frigate.detectors.detection_runners import OpenVINOModelRunner
-from frigate.detectors.detector_config import BaseDetectorConfig, ModelTypeEnum
+from frigate.detectors.detector_config import (
+    BaseDetectorConfig,
+    DetectorCapabilities,
+    ModelTypeEnum,
+)
 from frigate.util.model import (
     post_process_dfine,
     post_process_rfdetr,
@@ -42,6 +46,25 @@ class OvDetectorConfig(BaseDetectorConfig):
         title="Device Type",
         description="The device to use for OpenVINO inference (e.g. 'CPU', 'GPU', 'NPU').",
     )
+
+    @classmethod
+    def get_capabilities(cls) -> DetectorCapabilities:
+        return DetectorCapabilities(
+            supported_model_types=[
+                ModelTypeEnum.dfine,
+                ModelTypeEnum.rfdetr,
+                ModelTypeEnum.ssd,
+                ModelTypeEnum.yolonas,
+                ModelTypeEnum.yologeneric,
+                ModelTypeEnum.yolox,
+            ],
+            supported_precisions=["float16", "float32"],
+            max_input_width=640,
+            max_input_height=640,
+            typical_watts=15.0,
+            wake_latency_ms=0,
+            supports_async=False,
+        )
 
 
 class OvDetector(DetectionApi):

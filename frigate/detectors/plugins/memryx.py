@@ -14,6 +14,7 @@ from typing_extensions import Literal
 from frigate.detectors.detection_api import DetectionApi
 from frigate.detectors.detector_config import (
     BaseDetectorConfig,
+    DetectorCapabilities,
     ModelTypeEnum,
 )
 from frigate.util.file import FileLock
@@ -50,6 +51,23 @@ class MemryXDetectorConfig(BaseDetectorConfig):
         title="Device Path",
         description="The device to use for MemryX inference (e.g. 'PCIe').",
     )
+
+    @classmethod
+    def get_capabilities(cls) -> DetectorCapabilities:
+        return DetectorCapabilities(
+            supported_model_types=[
+                ModelTypeEnum.ssd,
+                ModelTypeEnum.yolonas,
+                ModelTypeEnum.yologeneric,
+                ModelTypeEnum.yolox,
+            ],
+            supported_precisions=["float16", "float32"],
+            max_input_width=640,
+            max_input_height=640,
+            typical_watts=8.0,
+            wake_latency_ms=0,
+            supports_async=True,
+        )
 
 
 class MemryXDetector(DetectionApi):

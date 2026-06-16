@@ -21,6 +21,7 @@ from frigate.const import PROCESS_PRIORITY_HIGH
 from frigate.detectors import create_detector
 from frigate.detectors.detector_config import (
     BaseDetectorConfig,
+    DetectorCapabilities,
     InputDTypeEnum,
     ModelConfig,
 )
@@ -334,6 +335,7 @@ class ObjectDetectProcess:
         self.config = config
         self.detector_config = detector_config
         self.stop_event = stop_event
+        self.capabilities = detector_config.get_capabilities()
         self.start_or_restart()
 
     def stop(self) -> None:

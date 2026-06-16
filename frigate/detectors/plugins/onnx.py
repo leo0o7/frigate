@@ -8,6 +8,7 @@ from frigate.detectors.detection_api import DetectionApi
 from frigate.detectors.detection_runners import get_optimized_runner
 from frigate.detectors.detector_config import (
     BaseDetectorConfig,
+    DetectorCapabilities,
     InputDTypeEnum,
     InputTensorEnum,
     ModelTypeEnum,
@@ -46,6 +47,24 @@ class ONNXDetectorConfig(BaseDetectorConfig):
         title="Device Type",
         description="The device to use for ONNX inference (e.g. 'AUTO', 'CPU', 'GPU').",
     )
+
+    @classmethod
+    def get_capabilities(cls) -> DetectorCapabilities:
+        return DetectorCapabilities(
+            supported_model_types=[
+                ModelTypeEnum.ssd,
+                ModelTypeEnum.yolox,
+                ModelTypeEnum.yolonas,
+                ModelTypeEnum.rfdetr,
+                ModelTypeEnum.dfine,
+            ],
+            supported_precisions=["float16", "float32"],
+            max_input_width=640,
+            max_input_height=640,
+            typical_watts=150.0,
+            wake_latency_ms=2000,
+            supports_async=False,
+        )
 
 
 class ONNXDetector(DetectionApi):

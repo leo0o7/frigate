@@ -4,7 +4,11 @@ from typing import List
 
 import numpy as np
 
-from frigate.detectors.detector_config import BaseDetectorConfig, ModelTypeEnum
+from frigate.detectors.detector_config import (
+    BaseDetectorConfig,
+    DetectorCapabilities,
+    ModelTypeEnum,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +23,15 @@ class DetectionApi(ABC):
         self.thresh = 0.4
         self.height = detector_config.model.height
         self.width = detector_config.model.width
+
+    @property
+    def capabilities(self) -> DetectorCapabilities:
+        """Return this detector's static capabilities.
+
+        Delegates to the config class's get_capabilities() so the same
+        values are available at config validation time and at runtime.
+        """
+        return type(self.detector_config).get_capabilities()
 
     @abstractmethod
     def detect_raw(self, tensor_input):

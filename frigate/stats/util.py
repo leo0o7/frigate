@@ -151,6 +151,8 @@ def get_detector_stats(
         current_index = detector_type_indices.get(detector_type, 0)
         detector_type_indices[detector_type] = current_index + 1
 
+        caps = detector.capabilities
+
         detector_stat = {
             "inference_speed": round(detector.avg_inference_speed.value * 1000, 2),  # type: ignore[attr-defined]
             # issue https://github.com/python/typeshed/issues/8799
@@ -159,6 +161,15 @@ def get_detector_stats(
             # issue https://github.com/python/typeshed/issues/8799
             # from mypy 0.981 onwards
             "pid": pid,
+            "capabilities": {
+                "model_types": [m.value for m in caps.supported_model_types],
+                "precisions": caps.supported_precisions,
+                "max_input_width": caps.max_input_width,
+                "max_input_height": caps.max_input_height,
+                "typical_watts": caps.typical_watts,
+                "wake_latency_ms": caps.wake_latency_ms,
+                "supports_async": caps.supports_async,
+            },
         }
 
         temp = get_detector_temperature(detector_type, {detector_type: current_index})

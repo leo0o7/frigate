@@ -2,6 +2,7 @@ import hashlib
 import json
 import logging
 import os
+from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Dict, Optional, Tuple
 
@@ -42,6 +43,23 @@ class ModelTypeEnum(str, Enum):
     yolox = "yolox"
     yolonas = "yolonas"
     yologeneric = "yolo-generic"
+
+
+@dataclass
+class DetectorCapabilities:
+    """Describes the static capabilities of a detector hardware type.
+
+    Used by the scheduling layer to make informed routing decisions
+    without hard-coding knowledge about each hardware type.
+    """
+
+    supported_model_types: list[ModelTypeEnum]
+    supported_precisions: list[str]
+    max_input_width: int
+    max_input_height: int
+    typical_watts: float
+    wake_latency_ms: int
+    supports_async: bool
 
 
 class ModelConfig(BaseModel):
@@ -258,6 +276,22 @@ class BaseDetectorConfig(BaseModel):
     model_config = ConfigDict(
         extra="allow", arbitrary_types_allowed=True, protected_namespaces=()
     )
+
+    @classmethod
+    def get_capabilities(cls) -> DetectorCapabilities:
+        """Return the static capabilities of this detector type.
+
+        Subclasses must override this to provide accurate values.
+        """
+        return DetectorCapabilities(
+            supported_model_types=list(ModelTypeEnum),
+            supported_precisions=["float32"],
+            max_input_width=640,
+            max_input_height=640,
+            typical_watts=0.0,
+            wake_latency_ms=0,
+            supports_async=False,
+        )
 
     def validate_model_compatibility(self, model: ModelConfig) -> None:
         """Check that the given model is compatible with this detector.

@@ -8,7 +8,11 @@ from pydantic import ConfigDict, Field
 from typing_extensions import Literal
 
 from frigate.detectors.detection_api import DetectionApi
-from frigate.detectors.detector_config import BaseDetectorConfig, ModelTypeEnum
+from frigate.detectors.detector_config import (
+    BaseDetectorConfig,
+    DetectorCapabilities,
+    ModelTypeEnum,
+)
 
 try:
     from tflite_runtime.interpreter import Interpreter, load_delegate
@@ -36,6 +40,18 @@ class EdgeTpuDetectorConfig(BaseDetectorConfig):
         title="Device Type",
         description="The device to use for EdgeTPU inference (e.g. 'usb', 'pci').",
     )
+
+    @classmethod
+    def get_capabilities(cls) -> DetectorCapabilities:
+        return DetectorCapabilities(
+            supported_model_types=[ModelTypeEnum.ssd, ModelTypeEnum.yologeneric],
+            supported_precisions=["int8"],
+            max_input_width=320,
+            max_input_height=320,
+            typical_watts=2.0,
+            wake_latency_ms=0,
+            supports_async=False,
+        )
 
 
 class EdgeTpuTfl(DetectionApi):

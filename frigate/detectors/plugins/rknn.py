@@ -11,7 +11,11 @@ from pydantic import ConfigDict, Field
 from frigate.const import MODEL_CACHE_DIR, SUPPORTED_RK_SOCS
 from frigate.detectors.detection_api import DetectionApi
 from frigate.detectors.detection_runners import RKNNModelRunner
-from frigate.detectors.detector_config import BaseDetectorConfig, ModelTypeEnum
+from frigate.detectors.detector_config import (
+    BaseDetectorConfig,
+    DetectorCapabilities,
+    ModelTypeEnum,
+)
 from frigate.util.model import post_process_yolo
 from frigate.util.rknn_converter import auto_convert_model
 
@@ -50,6 +54,22 @@ class RknnDetectorConfig(BaseDetectorConfig):
         title="Number of NPU cores to use.",
         description="The number of NPU cores to use (0 for auto).",
     )
+
+    @classmethod
+    def get_capabilities(cls) -> DetectorCapabilities:
+        return DetectorCapabilities(
+            supported_model_types=[
+                ModelTypeEnum.yologeneric,
+                ModelTypeEnum.yolonas,
+                ModelTypeEnum.yolox,
+            ],
+            supported_precisions=["int8", "float16"],
+            max_input_width=640,
+            max_input_height=640,
+            typical_watts=5.0,
+            wake_latency_ms=0,
+            supports_async=False,
+        )
 
 
 class Rknn(DetectionApi):
