@@ -137,6 +137,10 @@
     "annotation_offset": {
       "label": "Annotation offset",
       "description": "Milliseconds to shift detect annotations to better align timeline bounding boxes with recordings; can be positive or negative."
+    },
+    "gpu_pipeline": {
+      "label": "GPU pipeline",
+      "description": "When true, use the end-to-end GPU-accelerated detection pipeline (NPP preprocessing + CUDA graph inference + GPU NMS). When false, use the CPU pipeline. When auto, enable the GPU pipeline only when CUDA, NPP, and a CC >= 6.1 GPU are available."
     }
   },
   "face_recognition": {
@@ -317,6 +321,30 @@
       "label": "Objects to track",
       "description": "List of object labels to track for this camera."
     },
+    "detector": {
+      "label": "Default detector for this camera",
+      "description": "Detector name to use for all objects not explicitly overridden. Uses the first configured detector if empty."
+    },
+    "object_detectors": {
+      "label": "Per-object-type detector overrides",
+      "description": "Fine-grained detector routing for specific object labels.",
+      "primary": {
+        "label": "Primary detector",
+        "description": "Detector name to use for this object type. Uses camera default if empty."
+      },
+      "secondary": {
+        "label": "Secondary detector",
+        "description": "Detector name for re-scoring when primary result is below threshold."
+      },
+      "secondary_trigger": {
+        "label": "Secondary trigger condition",
+        "description": "When to invoke the secondary detector."
+      },
+      "secondary_threshold": {
+        "label": "Secondary confidence threshold",
+        "description": "Objects below this confidence trigger secondary detection."
+      }
+    },
     "filters": {
       "label": "Object filters",
       "description": "Filters applied to detected objects to reduce false positives (area, ratio, confidence).",
@@ -486,9 +514,17 @@
     "export": {
       "label": "Export config",
       "description": "Settings used when exporting recordings such as timelapse and hardware acceleration.",
-      "hwaccel_args": {
-        "label": "Export hwaccel args",
-        "description": "Hardware acceleration args to use for export/transcode operations."
+      "encode": {
+        "label": "Encode config",
+        "description": "Hardware acceleration settings for export encoding.",
+        "hwaccel_args": {
+          "label": "Encode hwaccel args",
+          "description": "Hardware acceleration args to use for video encoding. Set to 'auto' to auto-detect, or specify a preset like 'preset-nvidia'."
+        },
+        "gpu": {
+          "label": "GPU index",
+          "description": "GPU index to use for encoding when multiple GPUs are available."
+        }
       },
       "max_concurrent": {
         "label": "Maximum concurrent exports",
@@ -501,6 +537,18 @@
       "quality": {
         "label": "Preview quality",
         "description": "Preview quality level (very_low, low, medium, high, very_high)."
+      },
+      "encode": {
+        "label": "Encode config",
+        "description": "Hardware acceleration settings for preview encoding.",
+        "hwaccel_args": {
+          "label": "Encode hwaccel args",
+          "description": "Hardware acceleration args to use for video encoding. Set to 'auto' to auto-detect, or specify a preset like 'preset-nvidia'."
+        },
+        "gpu": {
+          "label": "GPU index",
+          "description": "GPU index to use for encoding when multiple GPUs are available."
+        }
       }
     },
     "enabled_in_config": {

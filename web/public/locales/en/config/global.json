@@ -329,13 +329,12 @@
       "label": "Detector specific model path",
       "description": "File path to the detector model binary if required by the chosen detector."
     },
-    "axengine": {
-      "label": "AXEngine NPU",
-      "description": "AXERA AX650N/AX8850N NPU detector running compiled .axmodel files via the AXEngine runtime."
-    },
     "cpu": {
       "label": "CPU",
       "description": "CPU TFLite detector that runs TensorFlow Lite models on the host CPU without hardware acceleration. Not recommended.",
+      "supported_model_types": {
+        "label": "Supported Model Types"
+      },
       "num_threads": {
         "label": "Number of detection threads",
         "description": "The number of threads used for CPU-based inference."
@@ -344,6 +343,10 @@
     "deepstack": {
       "label": "DeepStack",
       "description": "DeepStack/CodeProject.AI detector that sends images to a remote DeepStack HTTP API for inference. Not recommended.",
+      "supported_model_types": {
+        "label": "Supported model types",
+        "description": "Model types that this detector hardware supports."
+      },
       "api_url": {
         "label": "DeepStack API URL",
         "description": "The URL of the DeepStack API."
@@ -360,6 +363,10 @@
     "degirum": {
       "label": "DeGirum",
       "description": "DeGirum detector for running models via DeGirum cloud or local inference services.",
+      "supported_model_types": {
+        "label": "Supported model types",
+        "description": "Model types that this detector hardware supports."
+      },
       "location": {
         "label": "Inference Location",
         "description": "Location of the DeGirim inference engine (e.g. '@cloud', '127.0.0.1')."
@@ -376,6 +383,9 @@
     "edgetpu": {
       "label": "EdgeTPU",
       "description": "EdgeTPU detector that runs TensorFlow Lite models compiled for Coral EdgeTPU using the EdgeTPU delegate.",
+      "supported_model_types": {
+        "label": "Supported Model Types"
+      },
       "device": {
         "label": "Device Type",
         "description": "The device to use for EdgeTPU inference (e.g. 'usb', 'pci')."
@@ -384,6 +394,10 @@
     "hailo8l": {
       "label": "Hailo-8/Hailo-8L",
       "description": "Hailo-8/Hailo-8L detector using HEF models and the HailoRT SDK for inference on Hailo hardware.",
+      "supported_model_types": {
+        "label": "Supported model types",
+        "description": "Model types that this detector hardware supports."
+      },
       "device": {
         "label": "Device Type",
         "description": "The device to use for Hailo inference (e.g. 'PCIe', 'M.2')."
@@ -392,46 +406,36 @@
     "memryx": {
       "label": "MemryX",
       "description": "MemryX MX3 detector that runs compiled DFP models on MemryX accelerators.",
+      "supported_model_types": {
+        "label": "Supported Model Types"
+      },
       "device": {
         "label": "Device Path",
         "description": "The device to use for MemryX inference (e.g. 'PCIe')."
       }
     },
-    "onnx": {
-      "label": "ONNX",
-      "description": "ONNX detector for running ONNX models; will use available acceleration backends (CUDA/ROCm/OpenVINO) when available.",
-      "device": {
-        "label": "Device Type",
-        "description": "The device to use for ONNX inference (e.g. 'AUTO', 'CPU', 'GPU')."
-      }
-    },
-    "openvino": {
-      "label": "OpenVINO",
-      "description": "OpenVINO detector for AMD and Intel CPUs, Intel GPUs and Intel VPU hardware.",
-      "device": {
-        "label": "Device Type",
-        "description": "The device to use for OpenVINO inference (e.g. 'CPU', 'GPU', 'NPU')."
-      }
-    },
-    "rknn": {
-      "label": "RKNN",
-      "description": "RKNN detector for Rockchip NPUs; runs compiled RKNN models on Rockchip hardware.",
-      "num_cores": {
-        "label": "Number of NPU cores to use.",
-        "description": "The number of NPU cores to use (0 for auto)."
-      }
-    },
     "synaptics": {
       "label": "Synaptics",
-      "description": "Synaptics NPU detector for models in .synap format using the Synap SDK on Synaptics hardware."
+      "description": "Synaptics NPU detector for models in .synap format using the Synap SDK on Synaptics hardware.",
+      "supported_model_types": {
+        "label": "Supported model types",
+        "description": "Model types that this detector hardware supports."
+      }
     },
     "teflon_tfl": {
       "label": "Teflon",
-      "description": "Teflon delegate detector for TFLite using Mesa Teflon delegate library to accelerate inference on supported GPUs."
+      "description": "Teflon delegate detector for TFLite using Mesa Teflon delegate library to accelerate inference on supported GPUs.",
+      "supported_model_types": {
+        "label": "Supported model types",
+        "description": "Model types that this detector hardware supports."
+      }
     },
     "tensorrt": {
       "label": "TensorRT",
       "description": "TensorRT detector for Nvidia Jetson devices using serialized TensorRT engines for accelerated inference.",
+      "supported_model_types": {
+        "label": "Supported Model Types"
+      },
       "device": {
         "label": "GPU Device Index",
         "description": "The GPU device index to use."
@@ -440,6 +444,10 @@
     "zmq": {
       "label": "ZMQ IPC",
       "description": "ZMQ IPC detector that offloads inference to an external process via a ZeroMQ IPC endpoint.",
+      "supported_model_types": {
+        "label": "Supported model types",
+        "description": "Model types that this detector hardware supports."
+      },
       "endpoint": {
         "label": "ZMQ IPC endpoint",
         "description": "The ZMQ endpoint to connect to."
@@ -609,6 +617,18 @@
         "description": "Maximum number of cameras to display at once in Birdseye; shows the most recent cameras."
       }
     },
+    "encode": {
+      "label": "Encode config",
+      "description": "Hardware acceleration settings for Birdseye encoding.",
+      "hwaccel_args": {
+        "label": "Encode hwaccel args",
+        "description": "Hardware acceleration args to use for video encoding. Set to 'auto' to auto-detect, or specify a preset like 'preset-nvidia'."
+      },
+      "gpu": {
+        "label": "GPU index",
+        "description": "GPU index to use for encoding when multiple GPUs are available."
+      }
+    },
     "idle_heartbeat_fps": {
       "label": "Idle heartbeat FPS",
       "description": "Frames-per-second to resend the last composed Birdseye frame when idle; set to 0 to disable."
@@ -676,6 +696,10 @@
     "annotation_offset": {
       "label": "Annotation offset",
       "description": "Milliseconds to shift detect annotations to better align timeline bounding boxes with recordings; can be positive or negative."
+    },
+    "gpu_pipeline": {
+      "label": "GPU pipeline",
+      "description": "When true, use the end-to-end GPU-accelerated detection pipeline (NPP preprocessing + CUDA graph inference + GPU NMS). When false, use the CPU pipeline. When auto, enable the GPU pipeline only when CUDA, NPP, and a CC >= 6.1 GPU are available."
     }
   },
   "ffmpeg": {
@@ -823,6 +847,30 @@
     "track": {
       "label": "Objects to track",
       "description": "List of object labels to track for all cameras; can be overridden per-camera."
+    },
+    "detector": {
+      "label": "Default detector for this camera",
+      "description": "Detector name to use for all objects not explicitly overridden. Uses the first configured detector if empty."
+    },
+    "object_detectors": {
+      "label": "Per-object-type detector overrides",
+      "description": "Fine-grained detector routing for specific object labels.",
+      "primary": {
+        "label": "Primary detector",
+        "description": "Detector name to use for this object type. Uses camera default if empty."
+      },
+      "secondary": {
+        "label": "Secondary detector",
+        "description": "Detector name for re-scoring when primary result is below threshold."
+      },
+      "secondary_trigger": {
+        "label": "Secondary trigger condition",
+        "description": "When to invoke the secondary detector."
+      },
+      "secondary_threshold": {
+        "label": "Secondary confidence threshold",
+        "description": "Objects below this confidence trigger secondary detection."
+      }
     },
     "filters": {
       "label": "Object filters",
@@ -1028,9 +1076,17 @@
     "export": {
       "label": "Export config",
       "description": "Settings used when exporting recordings such as timelapse and hardware acceleration.",
-      "hwaccel_args": {
-        "label": "Export hwaccel args",
-        "description": "Hardware acceleration args to use for export/transcode operations."
+      "encode": {
+        "label": "Encode config",
+        "description": "Hardware acceleration settings for export encoding.",
+        "hwaccel_args": {
+          "label": "Encode hwaccel args",
+          "description": "Hardware acceleration args to use for video encoding. Set to 'auto' to auto-detect, or specify a preset like 'preset-nvidia'."
+        },
+        "gpu": {
+          "label": "GPU index",
+          "description": "GPU index to use for encoding when multiple GPUs are available."
+        }
       },
       "max_concurrent": {
         "label": "Maximum concurrent exports",
@@ -1043,6 +1099,18 @@
       "quality": {
         "label": "Preview quality",
         "description": "Preview quality level (very_low, low, medium, high, very_high)."
+      },
+      "encode": {
+        "label": "Encode config",
+        "description": "Hardware acceleration settings for preview encoding.",
+        "hwaccel_args": {
+          "label": "Encode hwaccel args",
+          "description": "Hardware acceleration args to use for video encoding. Set to 'auto' to auto-detect, or specify a preset like 'preset-nvidia'."
+        },
+        "gpu": {
+          "label": "GPU index",
+          "description": "GPU index to use for encoding when multiple GPUs are available."
+        }
       }
     },
     "enabled_in_config": {

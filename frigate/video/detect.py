@@ -22,6 +22,7 @@ from frigate.const import (
     PROCESS_PRIORITY_HIGH,
     REQUEST_REGION_GRID,
 )
+from frigate.detectors.gpu_pipeline import is_gpu_pipeline_available
 from frigate.motion import MotionDetector
 from frigate.motion.improved_motion import ImprovedMotionDetector
 from frigate.object_detection.base import RemoteObjectDetector
@@ -86,9 +87,32 @@ class CameraTracker(FrigateProcess):
         self.ptz_metrics = ptz_metrics
         self.region_grid = region_grid
         self.log_config = log_config
+        self._gpu_pipeline_enabled = False
 
     def run(self) -> None:
         self.pre_run_setup(self.log_config)
+
+        gpu_pipeline_requested = self.config.detect.gpu_pipeline
+        if gpu_pipeline_requested is False:
+            self._gpu_pipeline_enabled = False
+            logger.info(f"{self.config.name}: gpu_pipeline=disabled (user config)")
+        elif gpu_pipeline_requested is True:
+            available, reason = is_gpu_pipeline_available()
+            if available:
+                self._gpu_pipeline_enabled = True
+                logger.info(f"{self.config.name}: gpu_pipeline=enabled")
+            else:
+                self._gpu_pipeline_enabled = False
+                logger.info(f"{self.config.name}: gpu_pipeline=disabled ({reason})")
+        else:
+            available, reason = is_gpu_pipeline_available()
+            if available:
+                self._gpu_pipeline_enabled = True
+                logger.info(f"{self.config.name}: gpu_pipeline=enabled")
+            else:
+                self._gpu_pipeline_enabled = False
+                logger.info(f"{self.config.name}: gpu_pipeline=disabled ({reason})")
+
         frame_queue = self.camera_metrics.frame_queue
         frame_shape = self.config.frame_shape
 

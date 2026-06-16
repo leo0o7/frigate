@@ -1,6 +1,7 @@
-from typing import Optional
+from typing import Optional, Union
 
 from pydantic import Field, model_validator
+from typing_extensions import Literal
 
 from ..base import FrigateBaseModel
 
@@ -87,6 +88,12 @@ class DetectConfig(FrigateBaseModel):
         default=0,
         title="Annotation offset",
         description="Milliseconds to shift detect annotations to better align timeline bounding boxes with recordings; can be positive or negative.",
+    )
+    gpu_pipeline: Union[bool, Literal["auto"]] = Field(
+        default="auto",
+        title="GPU pipeline",
+        description="When true, use the end-to-end GPU-accelerated detection pipeline (NPP preprocessing + CUDA graph inference + GPU NMS). "
+        "When false, use the CPU pipeline. When auto, enable the GPU pipeline only when CUDA, NPP, and a CC >= 6.1 GPU are available.",
     )
 
     @model_validator(mode="after")
