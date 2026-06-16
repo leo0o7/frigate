@@ -1,6 +1,9 @@
 # Optimization planning docs — stay on disk, never git tracked
 docs/optimization/
 
+# Ralph issue symlinks — ephemeral workspace artifact
+issues/
+
 .DS_Store
 __pycache__
 .mypy_cache

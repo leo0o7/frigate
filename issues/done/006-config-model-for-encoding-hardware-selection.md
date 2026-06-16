@@ -1,1 +1,0 @@
-../docs/optimization/hardware-accelerated-encoding/issues/006-config-model-for-encoding-hardware-selection.md
