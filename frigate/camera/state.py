@@ -54,6 +54,7 @@ class CameraState:
         self.callbacks: defaultdict[str, list[Callable]] = defaultdict(list)
         self.ptz_autotracker_thread = ptz_autotracker_thread
         self.prev_enabled = self.camera_config.enabled
+        self._frame_cache_max = 100
 
         # Minimum object area thresholds for fast-tracking updates to secondary
         # face/LPR pipelines when using a model without built-in detection.
@@ -565,51 +566,52 @@ class CameraState:
         for c in self.callbacks["camera_activity"]:
             c(self.name, camera_activity)
 
-        # cleanup thumbnail frame cache
-        current_thumb_frames = {
-            obj.thumbnail_data["frame_time"]
-            for obj in tracked_objects.values()
-            if obj.thumbnail_data is not None
-        }
-        current_best_frames = {
-            obj.thumbnail_data["frame_time"]
-            for obj in self.best_objects.values()
-            if obj.thumbnail_data is not None
-        }
-        thumb_frames_to_delete = [
-            t
-            for t in self.frame_cache.keys()
-            if t not in current_thumb_frames and t not in current_best_frames
-        ]
-        if thumb_frames_to_delete:
-            if logger.isEnabledFor(logging.DEBUG):
-                logger.debug("%s: Current frame cache contents:", self.name)
-                for k, v in self.frame_cache.items():
+        # cleanup thumbnail frame cache — only when cache exceeds threshold
+        if len(self.frame_cache) > self._frame_cache_max:
+            current_thumb_frames = {
+                obj.thumbnail_data["frame_time"]
+                for obj in tracked_objects.values()
+                if obj.thumbnail_data is not None
+            }
+            current_best_frames = {
+                obj.thumbnail_data["frame_time"]
+                for obj in self.best_objects.values()
+                if obj.thumbnail_data is not None
+            }
+            thumb_frames_to_delete = [
+                t
+                for t in self.frame_cache.keys()
+                if t not in current_thumb_frames and t not in current_best_frames
+            ]
+            if thumb_frames_to_delete:
+                if logger.isEnabledFor(logging.DEBUG):
+                    logger.debug("%s: Current frame cache contents:", self.name)
+                    for k, v in self.frame_cache.items():
+                        logger.debug(
+                            "  frame time: %s, object id: %s", k, v["object_id"]
+                        )
+                    for obj_id, obj in tracked_objects.items():
+                        thumb_time = (
+                            obj.thumbnail_data["frame_time"]
+                            if obj.thumbnail_data
+                            else None
+                        )
+                        logger.debug(
+                            "%s: Tracked object %s thumbnail frame_time: %s, false positive: %s",
+                            self.name,
+                            obj_id,
+                            thumb_time,
+                            obj.false_positive,
+                        )
+                for t in thumb_frames_to_delete:
+                    object_id = self.frame_cache[t].get("object_id", "unknown")
                     logger.debug(
-                        "  frame time: %s, object id: %s", k, v["object_id"]
-                    )
-                for obj_id, obj in tracked_objects.items():
-                    thumb_time = (
-                        obj.thumbnail_data["frame_time"]
-                        if obj.thumbnail_data
-                        else None
-                    )
-                    logger.debug(
-                        "%s: Tracked object %s thumbnail frame_time: %s, false positive: %s",
+                        "%s: Deleting %s from frame cache for %s",
                         self.name,
-                        obj_id,
-                        thumb_time,
-                        obj.false_positive,
+                        t,
+                        object_id,
                     )
-        for t in thumb_frames_to_delete:
-            object_id = self.frame_cache[t].get("object_id", "unknown")
-            logger.debug(
-                "%s: Deleting %s from frame cache for %s",
-                self.name,
-                t,
-                object_id,
-            )
-            del self.frame_cache[t]
+                    del self.frame_cache[t]
 
         with self.current_frame_lock:
             self.tracked_objects = tracked_objects
