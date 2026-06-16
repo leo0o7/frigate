@@ -4,7 +4,7 @@ from pydantic import ConfigDict, Field
 from typing_extensions import Literal
 
 from frigate.detectors.detection_api import DetectionApi
-from frigate.detectors.detector_config import BaseDetectorConfig
+from frigate.detectors.detector_config import BaseDetectorConfig, ModelTypeEnum
 from frigate.log import suppress_stderr_during
 
 from ..detector_utils import tflite_detect_raw, tflite_init
@@ -28,6 +28,9 @@ class CpuDetectorConfig(BaseDetectorConfig):
     )
 
     type: Literal[DETECTOR_KEY]
+    supported_model_types: list[ModelTypeEnum] = Field(
+        default_factory=lambda: [ModelTypeEnum.ssd, ModelTypeEnum.yologeneric],
+    )
     num_threads: int = Field(
         default=3,
         title="Number of detection threads",

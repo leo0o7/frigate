@@ -27,6 +27,16 @@ class OvDetectorConfig(BaseDetectorConfig):
     )
 
     type: Literal[DETECTOR_KEY]
+    supported_model_types: list[ModelTypeEnum] = Field(
+        default_factory=lambda: [
+            ModelTypeEnum.dfine,
+            ModelTypeEnum.rfdetr,
+            ModelTypeEnum.ssd,
+            ModelTypeEnum.yolonas,
+            ModelTypeEnum.yologeneric,
+            ModelTypeEnum.yolox,
+        ],
+    )
     device: str = Field(
         default=None,
         title="Device Type",

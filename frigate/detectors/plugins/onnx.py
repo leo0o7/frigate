@@ -32,6 +32,15 @@ class ONNXDetectorConfig(BaseDetectorConfig):
     )
 
     type: Literal[DETECTOR_KEY]
+    supported_model_types: list[ModelTypeEnum] = Field(
+        default_factory=lambda: [
+            ModelTypeEnum.ssd,
+            ModelTypeEnum.yolox,
+            ModelTypeEnum.yolonas,
+            ModelTypeEnum.rfdetr,
+            ModelTypeEnum.dfine,
+        ],
+    )
     device: str = Field(
         default="AUTO",
         title="Device Type",

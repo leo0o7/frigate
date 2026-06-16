@@ -1673,6 +1673,138 @@ class TestConfig(unittest.TestCase):
         self.assertRaises(ValueError, lambda: FrigateConfig(**config))
 
 
+class TestPerDetectorModelConfig(unittest.TestCase):
+    """Verify per-detector model config behavior (#001)."""
+
+    def setUp(self):
+        self.minimal = {
+            "mqtt": {"host": "mqtt"},
+            "cameras": {
+                "back": {
+                    "ffmpeg": {
+                        "inputs": [
+                            {"path": "rtsp://10.0.0.1:554/video", "roles": ["detect"]}
+                        ]
+                    },
+                    "detect": {
+                        "height": 1080,
+                        "width": 1920,
+                        "fps": 5,
+                    },
+                }
+            },
+        }
+
+    @patch("frigate.detectors.detector_config.load_labels")
+    def test_per_detector_model_is_preserved(self, mock_labels):
+        """When a detector has a 'model' block, that model is used instead of the global one."""
+        mock_labels.return_value = {}
+        config = {
+            "detectors": {
+                "test_detector": {
+                    "type": "cpu",
+                    "model": {
+                        "path": "/custom_model.tflite",
+                        "width": 640,
+                        "height": 480,
+                        "model_type": "ssd",
+                    },
+                },
+            },
+            "model": {"path": "/global_model.tflite", "width": 320, "height": 320},
+        }
+        frigate_config = FrigateConfig(**(deep_merge(config, self.minimal)))
+        detector = frigate_config.detectors["test_detector"]
+        self.assertIsNotNone(detector.model)
+        self.assertEqual(detector.model.path, "/custom_model.tflite")
+        self.assertEqual(detector.model.width, 640)
+        self.assertEqual(detector.model.height, 480)
+        self.assertEqual(detector.model.model_type.value, "ssd")
+
+    @patch("frigate.detectors.detector_config.load_labels")
+    def test_global_model_fallback(self, mock_labels):
+        """When a detector has no 'model' block, it falls back to the global model."""
+        mock_labels.return_value = {}
+        config = {
+            "detectors": {
+                "test_detector": {
+                    "type": "cpu",
+                },
+            },
+            "model": {"path": "/global_model.tflite", "width": 512},
+        }
+        frigate_config = FrigateConfig(**(deep_merge(config, self.minimal)))
+        detector = frigate_config.detectors["test_detector"]
+        self.assertIsNotNone(detector.model)
+        self.assertEqual(detector.model.path, "/global_model.tflite")
+        self.assertEqual(detector.model.width, 512)
+
+    @patch("frigate.detectors.detector_config.load_labels")
+    def test_detector_model_path_fallback(self, mock_labels):
+        """model_path (singular) on the detector still works and overrides global path."""
+        mock_labels.return_value = {}
+        config = {
+            "detectors": {
+                "test_detector": {
+                    "type": "cpu",
+                    "model_path": "/custom_path.tflite",
+                },
+            },
+            "model": {"path": "/global_model.tflite", "width": 320},
+        }
+        frigate_config = FrigateConfig(**(deep_merge(config, self.minimal)))
+        detector = frigate_config.detectors["test_detector"]
+        self.assertIsNotNone(detector.model)
+        self.assertEqual(detector.model.path, "/custom_path.tflite")
+        self.assertEqual(detector.model.width, 320)
+
+    @patch("frigate.detectors.detector_config.load_labels")
+    def test_incompatible_model_type_raises_error(self, mock_labels):
+        """When model type is not supported by the detector, validation raises ValueError."""
+        mock_labels.return_value = {}
+        config = {
+            "detectors": {
+                "test_detector": {
+                    "type": "edgetpu",
+                    "model": {
+                        "path": "/model.tflite",
+                        "model_type": "rfdetr",
+                    },
+                },
+            },
+            "model": {"path": "/global_model.tflite"},
+        }
+        with self.assertRaises((ValueError, ValidationError)) as ctx:
+            FrigateConfig(**(deep_merge(config, self.minimal)))
+        error_msg = str(ctx.exception)
+        self.assertIn("does not support model type", error_msg)
+
+    @patch("frigate.detectors.detector_config.load_labels")
+    def test_warning_not_emitted_for_per_detector_model(self, mock_labels):
+        """The old warning about model key at root level is not emitted."""
+        mock_labels.return_value = {}
+        config = {
+            "detectors": {
+                "test_detector": {
+                    "type": "cpu",
+                    "model": {
+                        "path": "/custom_model.tflite",
+                        "model_type": "ssd",
+                    },
+                },
+            },
+            "model": {"path": "/global_model.tflite"},
+        }
+        with self.assertLogs("frigate.config.config", level="WARNING") as log_cm:
+            FrigateConfig(**(deep_merge(config, self.minimal)))
+        for msg in log_cm.output:
+            self.assertNotIn(
+                "should be specified at the root level",
+                msg,
+                "Old warning should not be emitted",
+            )
+
+
 class TestAttributeFilterDefaults(unittest.TestCase):
     """Verify attribute filter min_score handling at config load."""
 

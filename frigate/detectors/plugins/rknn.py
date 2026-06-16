@@ -36,6 +36,13 @@ class RknnDetectorConfig(BaseDetectorConfig):
     )
 
     type: Literal[DETECTOR_KEY]
+    supported_model_types: list[ModelTypeEnum] = Field(
+        default_factory=lambda: [
+            ModelTypeEnum.yologeneric,
+            ModelTypeEnum.yolonas,
+            ModelTypeEnum.yolox,
+        ],
+    )
     num_cores: int = Field(
         default=0,
         ge=0,

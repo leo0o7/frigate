@@ -18,7 +18,7 @@ from pydantic import ConfigDict, Field
 from typing_extensions import Literal
 
 from frigate.detectors.detection_api import DetectionApi
-from frigate.detectors.detector_config import BaseDetectorConfig
+from frigate.detectors.detector_config import BaseDetectorConfig, ModelTypeEnum
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +53,9 @@ class TensorRTDetectorConfig(BaseDetectorConfig):
     )
 
     type: Literal[DETECTOR_KEY]
+    supported_model_types: list[ModelTypeEnum] = Field(
+        default_factory=lambda: [ModelTypeEnum.yologeneric],
+    )
     device: int = Field(
         default=0, title="GPU Device Index", description="The GPU device index to use."
     )

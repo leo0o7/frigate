@@ -250,6 +250,26 @@ class BaseDetectorConfig(BaseModel):
         title="Detector specific model path",
         description="File path to the detector model binary if required by the chosen detector.",
     )
+    supported_model_types: list[ModelTypeEnum] = Field(
+        default_factory=list,
+        title="Supported model types",
+        description="Model types that this detector hardware supports.",
+    )
     model_config = ConfigDict(
         extra="allow", arbitrary_types_allowed=True, protected_namespaces=()
     )
+
+    def validate_model_compatibility(self, model: ModelConfig) -> None:
+        """Check that the given model is compatible with this detector.
+
+        Raises ValueError if the model's model_type is not in the detector's
+        supported_model_types list.
+        """
+        if (
+            self.supported_model_types
+            and model.model_type not in self.supported_model_types
+        ):
+            raise ValueError(
+                f"Detector '{self.type}' does not support model type '{model.model_type}'. "
+                f"Supported: {[m.value for m in self.supported_model_types]}"
+            )

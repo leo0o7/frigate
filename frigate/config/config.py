@@ -778,36 +778,38 @@ class FrigateConfig(FrigateBaseModel):
             model_dict = (
                 detector
                 if isinstance(detector, dict)
-                else detector.model_dump(warnings="none")
+                else detector.model_dump(
+                    warnings="none", exclude={"supported_model_types"}
+                )
             )
             detector_config: BaseDetectorConfig = adapter.validate_python(model_dict)
 
-            # users should not set model themselves
-            if detector_config.model:
-                logger.warning(
-                    "The model key should be specified at the root level of the config, not under detectors. The nested model key will be ignored."
+            if detector_config.model is not None:
+                model = detector_config.model
+            else:
+                model_config = self.model.model_dump(
+                    exclude_unset=True, warnings="none"
                 )
-                detector_config.model = None
 
-            model_config = self.model.model_dump(exclude_unset=True, warnings="none")
+                if detector_config.model_path:
+                    model_config["path"] = detector_config.model_path
 
-            if detector_config.model_path:
-                model_config["path"] = detector_config.model_path
+                if "path" not in model_config:
+                    if detector_config.type == "cpu" or detector_config.type.endswith(
+                        "_tfl"
+                    ):
+                        model_config["path"] = "/cpu_model.tflite"
+                    elif detector_config.type == "edgetpu":
+                        model_config["path"] = "/edgetpu_model.tflite"
+                    elif detector_config.type == "openvino":
+                        for default_key, default_value in DEFAULT_MODEL.items():
+                            model_config.setdefault(default_key, default_value)
 
-            if "path" not in model_config:
-                if detector_config.type == "cpu" or detector_config.type.endswith(
-                    "_tfl"
-                ):
-                    model_config["path"] = "/cpu_model.tflite"
-                elif detector_config.type == "edgetpu":
-                    model_config["path"] = "/edgetpu_model.tflite"
-                elif detector_config.type == "openvino":
-                    for default_key, default_value in DEFAULT_MODEL.items():
-                        model_config.setdefault(default_key, default_value)
+                model = ModelConfig.model_validate(model_config)
 
-            model = ModelConfig.model_validate(model_config)
             model.check_and_load_plus_model(self.plus_api, detector_config.type)
             model.compute_model_hash()
+            detector_config.validate_model_compatibility(model)
             labelmap_objects = model.merged_labelmap.values()
             detector_config.model = model
             self.detectors[key] = detector_config

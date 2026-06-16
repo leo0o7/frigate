@@ -28,6 +28,9 @@ class EdgeTpuDetectorConfig(BaseDetectorConfig):
     )
 
     type: Literal[DETECTOR_KEY]
+    supported_model_types: list[ModelTypeEnum] = Field(
+        default_factory=lambda: [ModelTypeEnum.ssd, ModelTypeEnum.yologeneric],
+    )
     device: str = Field(
         default=None,
         title="Device Type",

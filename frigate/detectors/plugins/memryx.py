@@ -37,6 +37,14 @@ class MemryXDetectorConfig(BaseDetectorConfig):
     )
 
     type: Literal[DETECTOR_KEY]
+    supported_model_types: list[ModelTypeEnum] = Field(
+        default_factory=lambda: [
+            ModelTypeEnum.ssd,
+            ModelTypeEnum.yolonas,
+            ModelTypeEnum.yologeneric,
+            ModelTypeEnum.yolox,
+        ],
+    )
     device: str = Field(
         default="PCIe",
         title="Device Path",
