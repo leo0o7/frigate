@@ -1,6 +1,9 @@
 """Tests for parse_preset_hardware_acceleration_encode and encode presets."""
 
+import queue
+import threading
 import unittest
+from typing import Any
 from unittest.mock import patch
 
 from frigate.ffmpeg_presets import (
@@ -270,6 +273,63 @@ class TestNvencSessionFallback(unittest.TestCase):
         )
         assert "libx264" in result
         _mock_acquire.assert_not_called()
+
+
+class TestCameraEncodePresets(unittest.TestCase):
+    """Tests for camera.py FFMpegConverter with hardware encode support."""
+
+    def setUp(self):
+        self.ffmpeg = type("FfmpegConfig", (), {"ffmpeg_path": "/usr/bin/ffmpeg"})()
+        self.input_queue: Any = queue.Queue()
+        self.stop_event = threading.Event()
+
+    @patch("subprocess.Popen")
+    @patch("frigate.util.nvenc_session.acquire_nvenc_session", return_value=True)
+    def test_camera_hw_encode_uses_nvenc(self, _mock_acquire, mock_popen):
+        """Camera FFMpegConverter with NVENC config uses h264_nvenc."""
+        from frigate.config.camera.encode import EncodeHardwareConfig
+        from frigate.output.camera import FFMpegConverter
+
+        encode_config = EncodeHardwareConfig(hwaccel_args="preset-nvidia", gpu=0)
+        FFMpegConverter(
+            "test_cam",
+            self.ffmpeg,
+            self.input_queue,
+            self.stop_event,
+            1920,
+            1080,
+            640,
+            360,
+            5,
+            encode_config=encode_config,
+        )
+
+        cmd = mock_popen.call_args[0][0]
+        cmd_str = " ".join(cmd)
+        assert "h264_nvenc" in cmd_str, f"Expected h264_nvenc in command: {cmd_str}"
+        assert "mpeg1video" not in cmd_str
+
+    @patch("subprocess.Popen")
+    def test_camera_no_hw_fallback_to_mpeg1video(self, mock_popen):
+        """Camera FFMpegConverter without encode config uses mpeg1video."""
+        from frigate.output.camera import FFMpegConverter
+
+        FFMpegConverter(
+            "test_cam",
+            self.ffmpeg,
+            self.input_queue,
+            self.stop_event,
+            1920,
+            1080,
+            640,
+            360,
+            5,
+        )
+
+        cmd = mock_popen.call_args[0][0]
+        cmd_str = " ".join(cmd)
+        assert "mpeg1video" in cmd_str, f"Expected mpeg1video in command: {cmd_str}"
+        assert "h264_nvenc" not in cmd_str
 
 
 class TestNvencSessionModule(unittest.TestCase):

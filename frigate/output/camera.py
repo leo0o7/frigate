@@ -5,9 +5,14 @@ import queue
 import subprocess as sp
 import threading
 from multiprocessing.synchronize import Event as MpEvent
-from typing import Any
+from typing import Any, Optional
 
 from frigate.config import CameraConfig, FfmpegConfig, FrigateConfig
+from frigate.config.camera.encode import EncodeHardwareConfig
+from frigate.ffmpeg_presets import (
+    EncodeTypeEnum,
+    parse_preset_hardware_acceleration_encode,
+)
 from frigate.output.ws_auth import ws_has_camera_access
 
 logger = logging.getLogger(__name__)
@@ -25,38 +30,61 @@ class FFMpegConverter(threading.Thread):
         out_width: int,
         out_height: int,
         quality: int,
+        encode_config: Optional[EncodeHardwareConfig] = None,
     ):
         super().__init__(name=f"{camera}_output_converter")
         self.camera = camera
         self.input_queue = input_queue
         self.stop_event = stop_event
 
-        ffmpeg_cmd = [
-            ffmpeg.ffmpeg_path,
-            "-threads",
-            "1",
-            "-f",
-            "rawvideo",
-            "-pix_fmt",
-            "yuv420p",
-            "-video_size",
-            f"{in_width}x{in_height}",
-            "-i",
-            "pipe:",
-            "-threads",
-            "1",
-            "-f",
-            "mpegts",
-            "-s",
-            f"{out_width}x{out_height}",
-            "-codec:v",
-            "mpeg1video",
-            "-q",
-            f"{quality}",
-            "-bf",
-            "0",
-            "pipe:",
-        ]
+        if (
+            encode_config
+            and isinstance(encode_config.hwaccel_args, str)
+            and encode_config.hwaccel_args
+            and encode_config.hwaccel_args != "default"
+            and encode_config.hwaccel_args not in ["", "auto"]
+        ):
+            input_args = (
+                f"-threads 1 -f rawvideo -pix_fmt yuv420p"
+                f" -video_size {in_width}x{in_height} -i pipe:"
+            )
+            output_args = f"-threads 1 -f mpegts -s {out_width}x{out_height} pipe:"
+            ffmpeg_cmd_str = parse_preset_hardware_acceleration_encode(
+                ffmpeg.ffmpeg_path,
+                encode_config.hwaccel_args,
+                input=input_args,
+                output=output_args,
+                type=EncodeTypeEnum.birdseye,
+                gpu=encode_config.gpu,
+            )
+            ffmpeg_cmd = ffmpeg_cmd_str.split(" ")
+        else:
+            ffmpeg_cmd = [
+                ffmpeg.ffmpeg_path,
+                "-threads",
+                "1",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "yuv420p",
+                "-video_size",
+                f"{in_width}x{in_height}",
+                "-i",
+                "pipe:",
+                "-threads",
+                "1",
+                "-f",
+                "mpegts",
+                "-s",
+                f"{out_width}x{out_height}",
+                "-codec:v",
+                "mpeg1video",
+                "-q",
+                f"{quality}",
+                "-bf",
+                "0",
+                "pipe:",
+            ]
 
         self.process = sp.Popen(
             ffmpeg_cmd,
@@ -77,6 +105,8 @@ class FFMpegConverter(threading.Thread):
             return False
 
     def exit(self) -> None:
+        from frigate.util.nvenc_session import release_nvenc_session
+
         self.process.terminate()
 
         try:
@@ -84,6 +114,8 @@ class FFMpegConverter(threading.Thread):
         except sp.TimeoutExpired:
             self.process.kill()
             self.process.communicate()
+
+        release_nvenc_session()
 
     def run(self) -> None:
         while not self.stop_event.is_set():
@@ -150,6 +182,12 @@ class JsmpegCamera:
         width = int(
             config.live.height * (config.frame_shape[1] / config.frame_shape[0])
         )
+
+        # Use the camera's ffmpeg hwaccel args for live encoding when available
+        encode_config = EncodeHardwareConfig(
+            hwaccel_args=config.ffmpeg.hwaccel_args,
+            gpu=0,
+        )
         self.converter = FFMpegConverter(
             config.name or "",
             config.ffmpeg,
@@ -160,6 +198,7 @@ class JsmpegCamera:
             width,
             config.live.height,
             config.live.quality,
+            encode_config=encode_config,
         )
         self.broadcaster = BroadcastThread(
             config.name or "",
@@ -176,7 +215,6 @@ class JsmpegCamera:
         try:
             self.input.put_nowait(frame_bytes)
         except queue.Full:
-            # drop frames if queue is full
             pass
 
     def stop(self) -> None:
