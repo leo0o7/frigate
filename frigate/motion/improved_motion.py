@@ -137,27 +137,34 @@ class ImprovedMotionDetector(MotionDetector):
         # dilate the thresholded image to fill in holes, then find contours
         # on thresholded image
         thresh_dilated = cv2.dilate(thresh, None, iterations=1)  # type: ignore[call-overload]
-        contours = cv2.findContours(
-            thresh_dilated, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
-        )
-        contours = grab_cv2_contours(contours)
 
-        # loop over the contours
-        total_contour_area: float = 0
-        for c in contours:
-            # if the contour is big enough, count it as motion
-            contour_area = cv2.contourArea(c)
-            total_contour_area += contour_area
-            if contour_area > (self.config.contour_area or 0):
-                x, y, w, h = cv2.boundingRect(c)
-                motion_boxes.append(
-                    (
-                        int(x * self.resize_factor),
-                        int(y * self.resize_factor),
-                        int((x + w) * self.resize_factor),
-                        int((y + h) * self.resize_factor),
+        # skip expensive contour extraction when motion area is negligible
+        motion_pixels = cv2.countNonZero(thresh_dilated)
+
+        if motion_pixels >= (self.config.contour_area or 0) * 2:
+            contours = cv2.findContours(
+                thresh_dilated, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+            )
+            contours = grab_cv2_contours(contours)
+
+            # loop over the contours
+            total_contour_area: float = 0
+            for c in contours:
+                # if the contour is big enough, count it as motion
+                contour_area = cv2.contourArea(c)
+                total_contour_area += contour_area
+                if contour_area > (self.config.contour_area or 0):
+                    x, y, w, h = cv2.boundingRect(c)
+                    motion_boxes.append(
+                        (
+                            int(x * self.resize_factor),
+                            int(y * self.resize_factor),
+                            int((x + w) * self.resize_factor),
+                            int((y + h) * self.resize_factor),
+                        )
                     )
-                )
+        else:
+            total_contour_area = float(motion_pixels)
 
         pct_motion = total_contour_area / (
             self.motion_frame_size[0] * self.motion_frame_size[1]
