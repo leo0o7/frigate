@@ -1,1 +1,0 @@
-../docs/optimization/heterogeneous-detection-scheduling/issues/002-detector-capability-detection.md
