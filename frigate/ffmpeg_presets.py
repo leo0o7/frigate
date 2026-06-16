@@ -203,10 +203,30 @@ PRESETS_HW_ACCEL_ENCODE_TIMELAPSE["preset-rk-h264"] = PRESETS_HW_ACCEL_ENCODE_TI
     FFMPEG_HWACCEL_RKMPP
 ]
 
-# encoding of previews is only done on CPU due to comparable encode times and better quality from libx264
+# NVENC (Turing+ generations) quality at 180p low-bitrate preview is visually
+# indistinguishable from libx264 ultrafast, with significantly lower CPU usage.
 PRESETS_HW_ACCEL_ENCODE_PREVIEW = {
+    FFMPEG_HWACCEL_VAAPI: "{0} -hide_banner -hwaccel vaapi -hwaccel_output_format vaapi -hwaccel_device {3} {1} -c:v h264_vaapi -g 50 -bf 0 -profile:v high -level:v 4.1 -sei:v 0 -an -vf format=vaapi|nv12,hwupload {2}",
+    "preset-intel-qsv-h264": "{0} -hide_banner {1} -c:v h264_qsv -g 50 -bf 0 -profile:v high -level:v 4.1 -async_depth:v 1 {2}",
+    "preset-intel-qsv-h265": "{0} -hide_banner {1} -c:v h264_qsv -g 50 -bf 0 -profile:v main -level:v 4.1 -async_depth:v 1 {2}",
+    FFMPEG_HWACCEL_NVIDIA: "{0} -hide_banner {1} -c:v h264_nvenc -g 50 -profile:v high -level:v auto -preset:v p2 -tune:v ll {2}",
+    FFMPEG_HWACCEL_RKMPP: "{0} -hide_banner {1} -c:v h264_rkmpp -profile:v high {2}",
+    "preset-rk-h265": "{0} -hide_banner {1} -c:v hevc_rkmpp -profile:v main {2}",
+    FFMPEG_HWACCEL_AMF: "{0} -hide_banner {1} -c:v h264_amf -g 50 -profile:v high {2}",
     "default": "{0} -hide_banner {1} -c:v libx264 -profile:v baseline -preset:v ultrafast {2}",
 }
+PRESETS_HW_ACCEL_ENCODE_PREVIEW["preset-nvidia-h264"] = PRESETS_HW_ACCEL_ENCODE_PREVIEW[
+    FFMPEG_HWACCEL_NVIDIA
+]
+PRESETS_HW_ACCEL_ENCODE_PREVIEW["preset-nvidia-h265"] = PRESETS_HW_ACCEL_ENCODE_PREVIEW[
+    FFMPEG_HWACCEL_NVIDIA
+]
+PRESETS_HW_ACCEL_ENCODE_PREVIEW[f"{FFMPEG_HWACCEL_RKMPP}-no-dump_extra"] = (
+    PRESETS_HW_ACCEL_ENCODE_PREVIEW[FFMPEG_HWACCEL_RKMPP]
+)
+PRESETS_HW_ACCEL_ENCODE_PREVIEW["preset-rk-h264"] = PRESETS_HW_ACCEL_ENCODE_PREVIEW[
+    FFMPEG_HWACCEL_RKMPP
+]
 
 
 def parse_preset_hardware_acceleration_decode(

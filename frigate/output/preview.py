@@ -131,12 +131,16 @@ class FFMpegConverter(threading.Thread):
         )
 
         # write a PREVIEW at fps and 1 key frame per clip
+        # Use the camera's hwaccel args for encode (resolved from "auto" during config validation)
+        hwaccel_args = self.config.ffmpeg.hwaccel_args
+        gpu = self.config.record.preview.encode.gpu
         self.ffmpeg_cmd = parse_preset_hardware_acceleration_encode(
             config.ffmpeg.ffmpeg_path,
-            "default",
+            hwaccel_args,
             input="-f concat -y -protocol_whitelist pipe,file -safe 0 -threads 1 -i /dev/stdin",
             output=f"-threads 1 -g {PREVIEW_KEYFRAME_INTERVAL} -bf 0 -b:v {PREVIEW_QUALITY_BIT_RATES[self.config.record.preview.quality]}{PREVIEW_QMAX_PARAM[self.config.record.preview.quality]} {FPS_VFR_PARAM} -movflags +faststart -pix_fmt yuv420p {self.path}",
             type=EncodeTypeEnum.preview,
+            gpu=gpu,
         )
 
     def run(self) -> None:
